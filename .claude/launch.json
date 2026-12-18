@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "estudio", "runtimeExecutable": "node", "runtimeArgs": ["app/server/index.mjs"], "port": 4173 },
+    { "name": "estudio-teste", "runtimeExecutable": "node", "runtimeArgs": ["--input-type=module", "-e", "process.env.PORT = '4174'; await import('./app/server/index.mjs');"], "port": 4174 }
+  ]
+}

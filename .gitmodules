@@ -1,0 +1,9 @@
+[submodule "vendor/claude-animated-shorts"]
+	path = vendor/claude-animated-shorts
+	url = https://github.com/mromidev/claude-animated-shorts
+[submodule "vendor/claude-shorts-skills"]
+	path = vendor/claude-shorts-skills
+	url = https://github.com/fahniazz/claude-shorts-skills
+[submodule "vendor/stickman-video-director"]
+	path = vendor/stickman-video-director
+	url = https://github.com/doorlessai/stickman-video-director

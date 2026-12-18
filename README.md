@@ -1,0 +1,78 @@
+# Estúdio de animação
+
+Junta três projetos abertos num só lugar, com chat para o **Claude Code** e o **Codex** produzirem os vídeos:
+
+- [doorlessai/stickman-video-director](https://github.com/doorlessai/stickman-video-director): 20 estilos de boneco palito
+- [mromidev/claude-animated-shorts](https://github.com/mromidev/claude-animated-shorts): curta com bonecos 2D num cenário 3D
+- [fahniazz/claude-shorts-skills](https://github.com/fahniazz/claude-shorts-skills): a Maquete 3D, com os modelos Diorama, Pátio realista, Palácio e Trilho
+
+## Instalar (Windows)
+
+1. Tenha instalados Git, Node.js 20+, uv e ffmpeg. Se faltar algum, o instalador diz o comando para instalar.
+2. Baixe com os projetos originais juntos:
+
+```powershell
+git clone --recurse-submodules https://github.com/ALECSANDERST/estudio-de-animacao.git
+```
+
+3. Dentro da pasta, dê dois cliques em **Instalar.cmd** (leva alguns minutos).
+4. Para o chat funcionar, entre uma vez no Claude Code e/ou no Codex pelo terminal (`claude` e `codex login`).
+
+## Usar
+
+1. Dê dois cliques em **Abrir Estúdio.cmd**. A janela preta que abre é o motor: deixe-a aberta enquanto usa.
+2. Escolha um estilo, conte a ideia e clique em **Criar e pedir o roteiro**.
+3. Aprove o roteiro na conversa. Depois peça mudanças em português mesmo.
+
+Os vídeos ficam em `projects/<nome do projeto>/saida`.
+
+## O que cada grupo de estilos precisa
+
+| Grupo | Sai pronto do PC? |
+|---|---|
+| Curta 3D, Diorama, Pátio realista, Palácio, Trilho, Lousa, Teatro de pixel, TV retrô, Cotidiano | Sim |
+| Traço mínimo, Desenho colorido, Suspense, Apresentador, Meme, Mitologia | Só depois de anexar desenhos feitos numa IA de imagem |
+| Os dez estilos A1 a A10 | Só depois de anexar clipes feitos num gerador de vídeo, como o Google Flow |
+
+## Como está organizado
+
+```
+vendor/    os três projetos originais, intocados, como submódulos do git (por isso dá para atualizar)
+engines/   adaptadores: um motor.mjs por projeto original + o núcleo comum
+shared/    narração comum a todos os motores
+app/       servidor local (server/) e interface (web/)
+projects/  seus vídeos, uma pasta por projeto (os removidos ficam em projects/.lixeira)
+.python/ .venv/ .bin/   Python, bibliotecas e ffmpeg próprios do estúdio: não apague.
+           Ficam aqui dentro porque a área restrita do Codex não enxerga os do Windows
+estudio.mjs   os mesmos comandos, pelo terminal
+instalar.ps1  prepara tudo num computador novo (Instalar.cmd chama ele)
+```
+
+Motor novo: crie `engines/<nome>/motor.mjs` com `id, nome, estilos, criar, comando, instrucoes, env` e registre em `engines/index.mjs`. A interface e os dois agentes passam a enxergá-lo sozinhos.
+
+## Sobre a Maquete 3D
+
+- Usa o mesmo motor de desenho da Curta 3D (`engines/cartoon3d`): nada a mais para instalar.
+- O céu que ilumina o Diorama e o Pátio realista é gerado aqui por `engines/shorts3d/ceu.py`. O autor usava uma foto de céu da Poly Haven (CC0), que não vem no repositório.
+- O Trilho marca cada cena numa palavra da narração. O texto original desse exemplo não veio no repositório, então o exemplo abre com palavras de mentira até o seu roteiro ter voz.
+- Ficaram de fora as partes de **Minecraft** desse repositório: elas exigem o Minecraft Java Edition instalado (as texturas saem do seu próprio jogo), e o motor delas tem um pacote com falha de segurança conhecida (cross-spawn) que precisa ser corrigido antes de instalar.
+
+## Atualizar os motores
+
+Na interface: **Motores e licenças > Procurar atualizações**. Pelo terminal:
+
+```powershell
+node estudio.mjs atualizar --aplicar
+```
+
+## Mexeu no código?
+
+```powershell
+npm --prefix app run build
+```
+
+```powershell
+npm --prefix app test
+```
+
+Licenças: veja [LICENCAS.md](LICENCAS.md).

@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/shantell-sans";
+
+/* Mesa de animador: papel, lapis azul (agir), lapis vermelho (parar/errado) e o palco escuro so onde o video aparece */
+@theme {
+  --color-*: initial;
+  --color-white: #fff; --color-transparent: transparent; --color-current: currentColor;
+  --color-mesa: #eef2f6;      /* fundo */
+  --color-folha: #ffffff;     /* superficie de trabalho */
+  --color-linha: #d3dbe3;
+  --color-tinta: #16212c;
+  --color-grafite: #51606e;   /* texto secundario, 6:1 na folha */
+  --color-azul: #1b57b8; --color-azul-forte: #134390; --color-azul-claro: #e2ecfa;
+  --color-vermelho: #bb2d1b; --color-vermelho-claro: #fbe9e6;
+  --color-verde: #1a7148; --color-verde-claro: #e2f3ea;
+  --color-ambar: #865300; --color-ambar-claro: #fbf0d9;
+  --color-palco: #1c2733; --color-palco-2: #2b3947; --color-giz: #c4ced8;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-mao: "Shantell Sans Variable", "Figtree Variable", sans-serif;
+  --text-*: initial;
+  --text-xs: 0.8125rem; --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem; --text-sm--line-height: 1.5;
+  --text-base: 1rem; --text-base--line-height: 1.6;
+  --text-lg: 1.25rem; --text-lg--line-height: 1.35;
+  --text-xl: 1.75rem; --text-xl--line-height: 1.2;
+  --radius-*: initial; --radius-p: 6px; --radius-m: 10px; --radius-g: 16px; --radius-full: 999px;
+  --animate-sobe: sobe .2s ease-out; --animate-aparece: aparece .16s ease-out; --animate-entra: entra .22s ease-out;
+  @keyframes sobe { from { transform: translateY(24px); opacity: 0 } }
+  @keyframes aparece { from { opacity: 0 } }
+  @keyframes entra { from { transform: translateX(-24px); opacity: 0 } }
+}
+@layer base {
+  html, body, #app { height: 100%; }
+  body { background: var(--color-mesa); color: var(--color-tinta); font-family: var(--font-sans); font-size: 1rem; line-height: 1.6; -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, [role="button"], select, summary, label { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2.5px solid var(--color-azul); outline-offset: 2px; border-radius: 6px; }
+  .palco :focus-visible { outline-color: #9cc3ff; }
+  ::selection { background: #bcd5fb; }
+  * { scrollbar-width: thin; scrollbar-color: #b4c0cb transparent; }
+}
+@layer components {
+  .titulo { font-family: var(--font-mao); font-variation-settings: "BNCE" 0, "INFM" 40; font-weight: 650; letter-spacing: -0.01em; }
+  .campo { width: 100%; min-height: 44px; border: 1px solid #93a1ae; background: var(--color-folha); border-radius: var(--radius-m); padding: 9px 12px; font-size: 1rem; line-height: 1.5; }
+  .campo:hover { border-color: var(--color-grafite); }
+  .campo:focus-visible { outline-offset: 0; border-color: var(--color-azul); border-radius: var(--radius-m); }
+  .campo[aria-invalid="true"] { border-color: var(--color-vermelho); }
+  select.campo { appearance: none; padding-right: 36px; background: var(--color-folha) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2351606e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center; }
+  .prosa > * + * { margin-top: .65em; }
+  .prosa ul { list-style: disc; padding-left: 1.3em; } .prosa ol { list-style: decimal; padding-left: 1.5em; } .prosa li + li { margin-top: .2em; }
+  .prosa h1, .prosa h2, .prosa h3, .prosa h4 { font-weight: 650; line-height: 1.35; margin-top: 1.1em; }
+  .prosa code { background: var(--color-mesa); border-radius: 4px; padding: .1em .35em; font-size: .9em; }
+  .prosa pre { background: var(--color-mesa); border-radius: var(--radius-p); padding: 10px 12px; overflow-x: auto; font-size: .85rem; } .prosa pre code { padding: 0; background: none; }
+  .prosa a { color: var(--color-azul); text-decoration: underline; text-underline-offset: 2px; }
+  .prosa blockquote { border-left: 3px solid var(--color-linha); padding-left: 12px; color: var(--color-grafite); }
+  .prosa hr { border-color: var(--color-linha); }
+  .prosa table { display: block; overflow-x: auto; border-collapse: collapse; font-size: .9rem; } .prosa th, .prosa td { border-bottom: 1px solid var(--color-linha); padding: 6px 10px 6px 0; text-align: left; vertical-align: top; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

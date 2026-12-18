@@ -1,0 +1,12 @@
+# ferramentas e bibliotecas: o instalar.ps1 recria
+.python/
+.venv/
+.bin/
+node_modules/
+app/web/dist/
+__pycache__/
+# seus vídeos e arquivos temporários
+projects/
+out/
+.cache/
+.claude/settings.local.json
