@@ -1,6 +1,7 @@
 import { Dialog } from "radix-ui";
-import { X, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { LoaderCircle, Square, Volume2, X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { amostraDe, tentar } from "./api";
 
 const TOM = {
   principal: "bg-azul text-white hover:bg-azul-forte disabled:bg-[#93a1ae]",
@@ -42,3 +43,15 @@ export function Janela({ aberta, fechar, titulo, descricao, lado = "centro", chi
 export function useTela(q: string) { const [v, s] = useState(() => matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => s(m.matches); m.addEventListener("change", f); f(); return () => m.removeEventListener("change", f); }, [q]); return v; }
 export function useAgora(ativo: boolean) { const [n, s] = useState(Date.now()); useEffect(() => { if (!ativo) return; const i = setInterval(() => s(Date.now()), 1000); return () => clearInterval(i); }, [ativo]); return n; }
 export const relogio = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+/** botao que toca uma amostra curta da voz (gratis ou do Fish Audio) */
+export function Ouvir({ voz, nome }: { voz: string; nome?: string }) {
+  const som = useRef<HTMLAudioElement | null>(null); const [s, set] = useState<"" | "carregando" | "tocando">("");
+  useEffect(() => () => som.current?.pause(), []);
+  const clicar = async () => {
+    if (s) { som.current?.pause(); return set(""); }
+    set("carregando"); const a = (som.current = new Audio(amostraDe(voz))); a.onended = () => set("");
+    await tentar(async () => { try { await a.play(); set("tocando"); } catch (e) { set(""); if ((e as Error).name !== "AbortError") throw new Error("Não consegui tocar a amostra. Confira a internet e tente de novo."); } });
+  };
+  return <Botao icone={s === "tocando" ? Square : s ? LoaderCircle : Volume2} girando={s === "carregando"} soIcone={s ? "Parar amostra" : `Ouvir ${nome ?? "esta voz"}`} onClick={clicar} />;
+}

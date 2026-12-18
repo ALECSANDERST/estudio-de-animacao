@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import { ArrowUp, Check, ChevronRight, CircleAlert, FileText, Film, LoaderCircle, LogIn, Paperclip, ShieldQuestion, Square, X } from "lucide-react";
-import { api, avisar, midia, NOME_AGENTE, tentar, useEstado, type Aberto, type Agente, type Mensagem, type Parte } from "./api";
+import { api, avisar, midia, NOME_AGENTE, tentar, useEstado, type Aberto, type Agente, type Mensagem, type Opcao, type Parte } from "./api";
 import { Botao, relogio, useAgora } from "./ui";
 
 type Passo = Extract<Parte, { t: "passo" }>;
@@ -68,11 +68,27 @@ function Balao({ m, projeto }: { m: Mensagem; projeto: string }) {
   </li>;
 }
 
+/** caixa de escolha pequena, com o nome sempre visivel ao lado */
+function Escolha({ id, rotulo, valor, opcoes, mudou, desligado }: { id: string; rotulo: string; valor: string; opcoes: Opcao[]; mudou: (v: string) => void; desligado?: boolean }) {
+  return <span className="flex min-w-0 items-center"><label htmlFor={id} className="shrink-0">{rotulo}</label>
+    <select id={id} value={valor} disabled={desligado} onChange={(e) => mudou(e.target.value)} className="min-h-9 min-w-0 max-w-44 truncate rounded-p bg-transparent px-1 font-semibold text-tinta hover:bg-mesa disabled:opacity-60">
+      {opcoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}</select></span>;
+}
+export const AUTORIZACAO: Opcao[] = [{ id: "auto", nome: "Tudo no automático" }, { id: "direto", nome: "Programas de vídeo livres" }, { id: "perguntar", nome: "Perguntar antes" }];
+export const guardado = (k: string, padrao: string) => localStorage.getItem(k) ?? padrao;
+
 const SUGESTOES = ["Monte o roteiro para eu aprovar antes de produzir.", "Me dê três ideias de história para este estilo."];
 export function Chat({ aberto, ocupado }: { aberto: Aberto; ocupado: boolean }) {
-  const { codex } = useEstado(); const { projeto, mensagens } = aberto, chave = "rascunho:" + projeto.id;
+  const { codex, modelos } = useEstado(); const { projeto, mensagens } = aberto, chave = "rascunho:" + projeto.id;
   const [texto, setTexto] = useState(() => sessionStorage.getItem(chave) ?? ""), [anexos, setAnexos] = useState<string[]>([]);
-  const [agente, setAgente] = useState<Agente>(projeto.agente), [modo, setModo] = useState(() => localStorage.getItem("modo") ?? "perguntar");
+  const [agente, setAgente] = useState<Agente>(projeto.agente), [modo, setModo] = useState(() => guardado("autorizacao", "auto"));
+  const [escolhas, setEscolhas] = useState(() => ({ claude: { modelo: guardado("modelo:claude", "auto"), esforco: guardado("esforco:claude", "auto") }, codex: { modelo: guardado("modelo:codex", "auto"), esforco: guardado("esforco:codex", "auto") } }));
+  const lista = modelos[agente] ?? [], mod = lista.find((m) => m.id === escolhas[agente].modelo) ?? lista[0];
+  const esf = mod?.esforcos.find((e) => e.id === escolhas[agente].esforco) ?? mod?.esforcos[0];
+  const escolher = (o: { modelo?: string; esforco?: string }) => setEscolhas((x) => {
+    const n = { ...x[agente], ...o }; if (o.modelo && !lista.find((m) => m.id === o.modelo)?.esforcos.some((e) => e.id === n.esforco)) n.esforco = "auto";
+    localStorage.setItem("modelo:" + agente, n.modelo); localStorage.setItem("esforco:" + agente, n.esforco); return { ...x, [agente]: n };
+  });
   const [enviando, setEnviando] = useState(false), [subindo, setSubindo] = useState(0), [entrando, setEntrando] = useState(false), [solta, setSolta] = useState(false);
   const rolo = useRef<HTMLDivElement>(null), colado = useRef(true), area = useRef<HTMLTextAreaElement>(null), arq = useRef<HTMLInputElement>(null);
   useEffect(() => { sessionStorage.setItem(chave, texto); }, [texto, chave]);
@@ -82,7 +98,7 @@ export function Chat({ aberto, ocupado }: { aberto: Aberto; ocupado: boolean }) 
   const enviar = async (t = texto) => {
     if (ocupado || enviando || subindo || semCodex || (!t.trim() && !anexos.length)) return;
     setEnviando(true); colado.current = true;
-    const ok = await tentar(() => api("POST", `/api/projetos/${projeto.id}/mensagem`, { texto: t, agente, modo, anexos }));
+    const ok = await tentar(() => api("POST", `/api/projetos/${projeto.id}/mensagem`, { texto: t, agente, modo, anexos, modelo: mod?.id, esforco: esf?.id }));
     if (ok) { setTexto(""); setAnexos([]); } setEnviando(false);
   };
   const subir = async (fs: FileList | File[]) => {
@@ -120,8 +136,14 @@ export function Chat({ aberto, ocupado }: { aberto: Aberto; ocupado: boolean }) 
             : <Botao type="submit" tom="principal" icone={enviando ? LoaderCircle : ArrowUp} girando={enviando} soIcone="Enviar" disabled={enviando || !!subindo || semCodex || (!texto.trim() && !anexos.length)} />}
         </div>
       </form>
-      {agente === "claude" ? <label className="mt-2 flex min-h-8 items-center gap-2 text-xs text-grafite"><input type="checkbox" className="size-4 shrink-0 accent-azul" checked={modo === "direto"} onChange={(e) => { const m = e.target.checked ? "direto" : "perguntar"; setModo(m); localStorage.setItem("modo", m); }} />Rodar programas de vídeo e pesquisar na internet sem me perguntar</label>
-        : <p className="mt-2 text-xs text-grafite">O Codex trabalha sem perguntar, numa área que só deixa gravar neste projeto.</p>}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 text-xs text-grafite">
+        {mod && <Escolha id="modelo" rotulo="Modelo" valor={mod.id} opcoes={lista} desligado={ocupado} mudou={(v) => escolher({ modelo: v })} />}
+        {esf && <Escolha id="esforco" rotulo="Esforço" valor={esf.id} opcoes={mod!.esforcos} desligado={ocupado} mudou={(v) => escolher({ esforco: v })} />}
+        {agente === "claude" && <Escolha id="autorizacao" rotulo="Autorização" valor={modo} opcoes={AUTORIZACAO} desligado={ocupado} mudou={(v) => { setModo(v); localStorage.setItem("autorizacao", v); }} />}
+      </div>
+      <p className="mt-0.5 text-xs text-grafite">{agente === "codex" ? "O Codex trabalha sem perguntar, numa área que só deixa gravar neste projeto."
+        : modo === "auto" ? "Depois que você aprova o roteiro, ele faz o vídeo inteiro sem pedir autorização. Só não mexe fora da pasta deste vídeo."
+        : modo === "direto" ? "Roda programas de vídeo e pesquisa sem perguntar. O resto pede autorização." : "Pede autorização antes de rodar programas."}</p>
     </div>
   </section>;
 }

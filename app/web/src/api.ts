@@ -10,10 +10,14 @@ export type Mensagem = { id: string; de: "voce" | Agente; em: number; fim?: numb
 export type NomeTarefa = "voz" | "som" | "quadros" | "previa" | "render" | "conferir";
 export type Tarefa = { id: string; projeto: string; tarefa: NomeTarefa; estado: "fila" | "fazendo" | "pronta" | "falhou" | "cancelada"; progresso: number; etapa: string; erro?: string; resultado?: { caminho?: string; relatorio?: string }; em: number; inicio?: number; fim?: number };
 export type Aberto = { projeto: Projeto; arquivos: Arquivo[]; mensagens: Mensagem[] };
-export type Estado = { carregando: boolean; erro?: string; ligado: boolean; motores: Motor[]; projetos: Projeto[]; tarefas: Tarefa[]; codex: boolean; abertos: Record<string, Aberto>; aviso?: { texto: string; erro?: boolean; n: number } };
+export type Opcao = { id: string; nome: string };
+export type Modelo = Opcao & { esforcos: Opcao[] };
+export type VozFish = { id: string; nome: string; idioma: string; idiomas?: string[]; descricao?: string; usos?: number; amostra?: boolean };
+export type Ajustes = { fish: { conectada: boolean; final: string; doSistema: boolean; modelo: string; modelos: (Opcao & { texto: string })[]; vozes: VozFish[]; chaveNoPc: boolean; saldo?: { valor: number; em: number } } };
+export type Estado = { carregando: boolean; ajustes: Ajustes; erro?: string; ligado: boolean; motores: Motor[]; projetos: Projeto[]; tarefas: Tarefa[]; codex: boolean; modelos: Record<Agente, Modelo[]>; abertos: Record<string, Aberto>; aviso?: { texto: string; erro?: boolean; n: number } };
 
 export const NOME_AGENTE = { claude: "Claude Code", codex: "Codex" } as const;
-let estado: Estado = { carregando: true, ligado: true, motores: [], projetos: [], tarefas: [], codex: false, abertos: {} };
+let estado: Estado = { carregando: true, ligado: true, motores: [], projetos: [], tarefas: [], codex: false, modelos: { claude: [], codex: [] }, abertos: {}, ajustes: { fish: { conectada: false, final: "", doSistema: false, modelo: "", modelos: [], vozes: [], chaveNoPc: false } } };
 const ouvintes = new Set<() => void>();
 export const mudar = (p: Partial<Estado> | ((e: Estado) => Partial<Estado>)) => { estado = { ...estado, ...(typeof p === "function" ? p(estado) : p) }; ouvintes.forEach((f) => f()); };
 export const useEstado = () => useSyncExternalStore((f) => { ouvintes.add(f); return () => ouvintes.delete(f); }, () => estado);
@@ -43,6 +47,7 @@ export function conectar() {
     const o = JSON.parse(ev.data);
     if (o.t === "projetos") mudar({ projetos: o.projetos });
     else if (o.t === "codex") mudar({ codex: o.conectado });
+    else if (o.t === "ajustes") mudar({ ajustes: o.ajustes });
     else if (o.t === "conversa") { noAberto(o.projeto, () => ({ mensagens: o.mensagens })); noProjeto(o.projeto, { ocupado: true }); }
     else if (o.t === "mensagem") {
       noAberto(o.projeto, (a) => ({ mensagens: a.mensagens.some((m) => m.id === o.mensagem.id) ? a.mensagens.map((m) => (m.id === o.mensagem.id ? o.mensagem : m)) : [...a.mensagens, o.mensagem] }));
@@ -63,3 +68,6 @@ export const nomeArquivo = (nome: string) => {
 };
 export const tamanho = (b: number) => (b > 1e6 ? (b / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB");
 export const duracao = (s: number) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`);
+export const dinheiro = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "USD" });
+/** endereco da amostra de uma voz (gratis ou do Fish Audio) */
+export const amostraDe = (voz: string) => (voz.startsWith("fish:") ? "/amostra/fish/" + voz.slice(5) : "/amostra/" + voz);

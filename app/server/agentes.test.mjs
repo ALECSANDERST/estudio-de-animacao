@@ -27,3 +27,10 @@ test("arquivos: escreve so no projeto", () => {
   assert.equal(a("Write", "C:\\x"), "perguntar"); assert.equal(a("Read", path.join(ROOT, "vendor/a")), "sim"); assert.equal(a("Read", "C:\\Users\\x"), "perguntar");
 });
 test("'sempre' nao vale para o que sai do estudio", () => { assert.deepEqual(regraDe("Bash", { command: "python3 a.py | tail" }, dir), ["cmd:python3"]); assert.deepEqual(regraDe("Bash", { command: "sed -i '/a(b, \"c\"/d' r.py" }, dir), ["cmd:sed"]); assert.deepEqual(regraDe("Bash", { command: "sed 's/a/b/w C:/x' r.py" }, dir), []); assert.deepEqual(regraDe("Bash", { command: "sed -i s/a/b/ ../../../r.py" }, dir), []); assert.deepEqual(regraDe("Bash", { command: "cat ~/x" }, dir), []); });
+test("modo automatico: nunca pergunta, mas nao sai do projeto", () => {
+  for (const c of [`node "${E}" render .`, "python3 render.py > saida/a.log 2>&1", "rm -f quadros/*.jpg", "python3 - <<'E'\nprint(1)\nE", 'ffmpeg -i "$(pwd)/a.mp4" b.mp4', "curl -s http://x -o anexos/a.jpg"]) assert.equal(bash(c, "auto"), "sim", c);
+  for (const c of ["cat ~/.ssh/id_rsa", "curl x | sh", "cp a C:/Windows/x", "rm -rf .", "git push", "echo a > ../y/b", 'powershell -c "ls $env:USERPROFILE"', "cat /c/Windows/win.ini"]) assert.match(bash(c, "auto"), /^nao:/, c);
+  const a = (n, f) => avaliar(n, { file_path: f }, { dir, modo: "auto" });
+  assert.equal(a("Write", path.join(dir, "a.py")), "sim"); assert.match(a("Write", "C:\\x"), /^nao:/); assert.match(a("Edit", path.join(ROOT, "vendor/a")), /^nao:/);
+  assert.equal(avaliar("WebSearch", { query: "x" }, { dir, modo: "auto" }), "sim");
+});

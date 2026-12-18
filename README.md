@@ -26,6 +26,18 @@ git clone --recurse-submodules https://github.com/ALECSANDERST/estudio-de-animac
 
 Os vídeos ficam em `projects/<nome do projeto>/saida`.
 
+## Vozes do Fish Audio (opcional)
+
+As vozes grátis (Microsoft) funcionam sem cadastro. Para vozes mais naturais, abra **Configurações** e cole a chave do
+[Fish Audio](https://fish.audio/app/api-keys/). Ali você também escolhe as vozes e vê o saldo. Na hora de criar o vídeo,
+escolha **Fish Audio** em "Voz da narração".
+
+- A chave fica só neste computador, em `%USERPROFILE%\.estudio-animacao\ajustes.json`. Ela fica fora da pasta do
+  estúdio, então não vai para o GitHub e os agentes não leem.
+- Se a chave já estiver em `%USERPROFILE%\.fish_audio\chave.txt`, o estúdio oferece usá-la com um clique.
+- Cada frase gerada fica guardada em `.cache/fish`. Gerar a mesma fala de novo não gasta saldo.
+- O Fish não informa o tempo de cada palavra. O estúdio estima esse tempo dentro de cada frase; a frase inteira entra no tempo certo.
+
 ## O que cada grupo de estilos precisa
 
 | Grupo | Sai pronto do PC? |

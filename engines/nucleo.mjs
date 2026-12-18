@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { ROOT, PROJETOS, PY, ambiente } from "./comum.mjs";
+import { ambienteFish, lerAjustes, vozFishValida } from "./ajustes.mjs";
 import { motores, acharEstilo } from "./index.mjs";
 
 const ler = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
@@ -30,11 +31,13 @@ export const arquivosDe = (id) => {
   return r.sort((a, b) => b.em - a.em);
 };
 
+/** nome legivel da voz: as do Fish Audio guardam o nome nas Configuracoes */
+const nomeVoz = (v) => { if (!v.startsWith("fish:")) return v; const f = lerAjustes().fish?.vozes?.find((x) => "fish:" + x.id === v); return f ? `${f.nome} (Fish Audio${f.idioma ? ", " + f.idioma : ""})` : "voz do Fish Audio"; };
 const instrucoes = (p, m, e) => `# ${p.titulo}
 
 Projeto do Estúdio de animação. Responda **sempre em português do Brasil**, curto e em palavras simples: quem lê é leigo.
 
-- Motor: **${m.nome}** (${m.repositorio}) · Estilo: **${e.id} ${e.nome}** · Formato: **${p.formato}** · Duração pedida: **${p.segundos} s** · Voz: **${e.semVoz ? "sem narração" : p.voz}**
+- Motor: **${m.nome}** (${m.repositorio}) · Estilo: **${e.id} ${e.nome}** · Formato: **${p.formato}** · Duração pedida: **${p.segundos} s** · Voz: **${e.semVoz ? "sem narração" : nomeVoz(p.voz)}**
 - Ideia do usuário: ${p.ideia || "(ainda não informada: pergunte)"}
 
 ## Leia antes de mexer
@@ -51,7 +54,7 @@ node "${path.join(ROOT, "estudio.mjs")}" render .              vídeo completo, 
 node "${path.join(ROOT, "estudio.mjs")}" conferir .            confere o último vídeo (quadros pretos, congelados, volume)
 \`\`\`
 
-Os tempos de cada palavra ficam em \`voz/words.json\`${m.pastaVoz ? ` (aqui: \`${m.pastaVoz}/words.json\`)` : ""}.
+${e.semVoz ? "" : `Em \`roteiro.json\`, o campo \`voice\` é sempre \`"${p.voz}"\`: foi a voz que o usuário escolheu${p.voz.startsWith("fish:") ? " (Fish Audio, serviço pago do usuário: cada geração da voz gasta um pouco do saldo dele, então só gere a voz depois do roteiro aprovado e não fique regerando à toa)" : ""}. Escreva as falas no idioma dessa voz.\n\n`}Os tempos de cada palavra ficam em \`voz/words.json\`${m.pastaVoz ? ` (aqui: \`${m.pastaVoz}/words.json\`)` : ""}.
 No Claude Code, qualquer outro comando pede autorização ao usuário e interrompe o trabalho. Por isso leia com Read e Grep, altere com Edit e Write, e use os comandos acima para produzir. Evite \`python -c\`, \`sed -i\` e scripts avulsos.
 
 ## Como trabalhar
@@ -76,7 +79,7 @@ export function criarProjeto({ motor, estilo, formato, titulo, ideia = "", voz =
   const { m, e } = acharEstilo(motor, estilo);
   titulo = String(titulo ?? "").trim().slice(0, 90); if (!titulo) throw new Error("Dê um nome ao projeto");
   if (!e.formatos.includes(formato)) formato = e.formatos[0];
-  if (!/^[a-z]{2,3}-[A-Z]{2}-[A-Za-z]+Neural$/.test(voz)) throw new Error("Voz inválida");
+  if (!/^[a-z]{2,3}-[A-Z]{2}-[A-Za-z]+Neural$/.test(voz) && !(voz.startsWith("fish:") && vozFishValida(voz.slice(5)))) throw new Error("Voz inválida");
   const base = titulo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "projeto";
   let id = base; for (let n = 2; fs.existsSync(path.join(PROJETOS, id)); n++) id = `${base}-${n}`;
   const dir = path.join(PROJETOS, id);
@@ -94,7 +97,7 @@ const proximo = (dir, prefixo) => { let n = 1; while (fs.existsSync(path.join(di
 /** monta os passos de uma tarefa: { passos: [{cmd,args,cwd}], saida } */
 export function planejar(id, tarefa, { segundos, quadros, alta } = {}) {
   const dir = dirDe(id), p = lerProjeto(id), { m, e } = acharEstilo(p.motor, p.estilo);
-  const env = ambiente({ ...m.env(), ESTUDIO_FORMATO: p.formato });
+  const env = ambiente({ ...m.env(), ...ambienteFish(), ESTUDIO_FORMATO: p.formato });
   const passo = (cmd, args, cwd = dir) => ({ cmd, args, cwd, env });
   const narrar = () => passo(PY, [path.join(ROOT, "shared/voz.py"), path.join(dir, "roteiro.json"), path.join(dir, m.pastaVoz ?? "voz")]);
   const som = m.somComando?.(dir);

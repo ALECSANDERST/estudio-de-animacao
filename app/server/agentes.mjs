@@ -3,6 +3,8 @@
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
 import { ROOT, ambiente } from "../../engines/comum.mjs";
 
 const dentro = (pai, f) => { const r = path.relative(pai, f); return r === "" || (!r.startsWith("..") && !path.isAbsolute(r)); };
@@ -87,8 +89,59 @@ const LEITURA = new Set(["ls", "cat", "head", "tail", "grep", "wc", "pwd", "echo
 const VIDEO = new Set(["python", "python3", "node", "ffmpeg", "ffprobe", "mkdir", "cp"]);
 const soLe = ({ prog, args }) => (LEITURA.has(prog) && !(prog === "sort" && args.some((a) => /^(-o|--output)/.test(a)))) || (prog === "sed" && args[1] === "-n" && /^[\d,$ ;p]+$/.test(args[2] ?? "")) || (prog === "find" && !args.some((a) => /^-(exec|ok|delete|fprint|fls)/.test(a))) || (["ffprobe"].includes(prog));
 const doEstudio = ({ prog, args, alvo }) => prog === "node" && barra(alvo ?? "") === ESTUDIO && /^(voz|som|quadros|previa|render|conferir|motores)$/.test(args[2] ?? "");
+// ------------------------------------------------------------------ modelos e esforco que o usuario pode escolher
+const NIVEL = { auto: "Automático", minimal: "Mínimo", low: "Baixo", medium: "Médio", high: "Alto", xhigh: "Extra alto", max: "Máximo", ultra: "Ultra", persistent: "Persistente" };
+const nivel = (ids) => ["auto", ...ids].map((id) => ({ id, nome: NIVEL[id] ?? id }));
+const CLAUDE_ESFORCO = nivel(["low", "medium", "high", "xhigh", "max"]);
+const CLAUDE = [
+  { id: "auto", nome: "Padrão do Claude Code", esforcos: CLAUDE_ESFORCO },
+  { id: "claude-opus-5-5", nome: "Opus 5.5", esforcos: CLAUDE_ESFORCO },
+  { id: "claude-fable-5-2", nome: "Fable 5.2", esforcos: CLAUDE_ESFORCO },
+  { id: "claude-sonnet-5-5", nome: "Sonnet 5.5", esforcos: CLAUDE_ESFORCO },
+  { id: "claude-haiku-5-5", nome: "Haiku 5.5", esforcos: nivel(["low", "medium", "high"]) },
+];
+/** os do Codex saem da lista que o proprio Codex guarda ao entrar na conta: assim aparecem os que a conta pode usar */
+function modelosCodex() {
+  const padrao = { id: "auto", nome: "Padrão do Codex", esforcos: nivel(["low", "medium", "high", "xhigh"]) };
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".codex", "models_cache.json"), "utf8"));
+    const ms = (j.models ?? []).filter((m) => m.visibility === "list").map((m) => ({ id: m.slug, nome: m.display_name ?? m.slug, esforcos: nivel((m.supported_reasoning_levels ?? []).map((r) => r.effort)) }));
+    return [padrao, ...ms];
+  } catch { return [padrao]; }
+}
+export const modelos = () => ({ claude: CLAUDE, codex: modelosCodex() });
+/** devolve so o que existe na lista; o resto vira "padrao" */
+export function escolha(agente, modelo, esforco) {
+  const m = modelos()[agente]?.find((x) => x.id === modelo) ?? { id: "auto", esforcos: nivel([]) };
+  const e = m.esforcos.find((x) => x.id === esforco)?.id ?? "auto";
+  return { modelo: m.id === "auto" ? undefined : m.id, esforco: e === "auto" ? undefined : e };
+}
+
+// ------------------------------------------------------------------ modo automatico: nunca pergunta, so nao deixa sair do projeto
+const FORA = "No modo automático o estúdio não deixa mexer fora da pasta deste projeto. Faça de outro jeito, dentro do projeto, sem pedir ao usuário.";
+const PERIGO = /\|\s*(sh|bash|zsh|iex|pwsh|powershell)\b|invoke-expression|\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b.*\|\s*iex|\bgit\s+push\b|\b(shutdown|format|reg|regedit|diskpart|bcdedit|takeown|icacls|net\s+user)\b|set-executionpolicy|\b(sudo|su)\s/i;
+const CAMINHOS = /[a-z]:[\\/][^\s"'`;|&)<>]*|(?<![\w.])\/[a-z]\/[^\s"'`;|&)<>]*/gi;
+function automatico(nome, i, dir) {
+  const arq = i.file_path ?? i.notebook_path ?? i.path, abs = arq ? path.resolve(dir, arq) : dir;
+  if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(nome)) return dentro(dir, abs) ? "sim" : "nao:" + FORA;
+  if (["Read", "Glob", "Grep"].includes(nome)) return dentro(ROOT, abs) || /REGRAS DOS CANAIS\.md$/.test(abs) ? "sim" : "nao:" + FORA;
+  if (!["Bash", "PowerShell"].includes(nome)) return "sim"; // pesquisa, ajudantes, lista de etapas
+  const linha = String(i.command ?? "");
+  if (PERIGO.test(linha) || /(^|[\s"'=(])~[\\/]|\$home\b|\$env:|%userprofile%|%appdata%|\bappdata\b/i.test(linha)) return "nao:" + FORA;
+  const cs = comandos(linha, dir);
+  if (cs) {
+    if (cs.some((c) => c.fora || c.grava.some((g) => !dentro(dir, g)))) return "nao:" + FORA;
+    if (cs.some((c) => ["rm", "remove-item", "del", "rmdir"].includes(c.prog) && c.args.slice(1).some((a) => /^(\.|\.\/|\*|\.\/\*)$/.test(a)))) return "nao:Não apague a pasta inteira do projeto. Apague só os arquivos que precisam sair.";
+    return "sim";
+  }
+  // linha que o leitor nao entende por inteiro: libera se todo caminho escrito nela fica dentro do estudio
+  const cam = (linha.replace(/\$\(pwd( -W)?\)|\$PWD\b/g, ".").match(CAMINHOS) ?? []).map((c) => c.replace(/^\/([a-z])\//i, "$1:/"));
+  return cam.every((c) => noEstudio(c)) && !/(^|[\s"'])\.\.[\\/]\.\.[\\/]\.\./.test(linha) ? "sim" : "nao:" + FORA;
+}
+
 /** "sim" | "nao:<motivo>" | "perguntar" */
 export function avaliar(nome, i, { dir, modo, permitidos = [] }) {
+  if (modo === "auto") return automatico(nome, i, dir);
   const arq = i.file_path ?? i.notebook_path ?? i.path;
   const abs = arq ? path.resolve(dir, arq) : dir;
   if (["TodoWrite", "Skill", "Agent", "Task", "TaskOutput", "TaskStop", "ToolSearch"].includes(nome)) return "sim";
@@ -117,7 +170,7 @@ export const regraDe = (nome, i, dir) => {
 const matar = (pid) => { if (!pid) return; if (process.platform === "win32") spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true }); else try { process.kill(pid, "SIGKILL"); } catch { /* ja saiu */ } };
 
 // ------------------------------------------------------------------ Claude Code
-export async function* claude({ texto, dir, sessao, modo, permitidos, sinal, pedir }) {
+export async function* claude({ texto, dir, sessao, modo, permitidos, sinal, pedir, modelo, esforco }) {
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
   // A conversa fica aberta enquanto houver tarefa em segundo plano (um render longo, por exemplo): quando ela termina, o
   // Claude volta a trabalhar sozinho e ainda precisa pedir autorizacoes. Com o texto simples a biblioteca fecha o canal
@@ -128,7 +181,7 @@ export async function* claude({ texto, dir, sessao, modo, permitidos, sinal, ped
   const q = query({
     prompt: entrada(),
     options: {
-      cwd: dir, resume: sessao, abortController: ac, env: limpo(), permissionMode: "default", settingSources: ["project"],
+      cwd: dir, resume: sessao, abortController: ac, env: limpo(), permissionMode: "default", settingSources: ["project"], ...(modelo && { model: modelo }), ...(esforco && { effort: esforco }),
       systemPrompt: { type: "preset", preset: "claude_code" }, additionalDirectories: [path.join(ROOT, "vendor")],
       disallowedTools: ["AskUserQuestion", "EnterPlanMode", "ExitPlanMode"], includePartialMessages: true,
       spawnClaudeCodeProcess: ({ command, args, cwd, env }) => (filho = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true })),
@@ -176,9 +229,9 @@ export const codexConectado = async () => (await rodar(["login", "status"])).ok;
 /** abre a pagina oficial de login da OpenAI no navegador; a senha e digitada la, pelo usuario */
 export const codexEntrar = () => rodar(["login"], 5 * 60_000);
 
-export async function* codex({ texto, dir, sessao, sinal }) {
+export async function* codex({ texto, dir, sessao, sinal, modelo, esforco }) {
   const { Codex } = await import("@openai/codex-sdk");
-  const opcoes = { workingDirectory: dir, skipGitRepoCheck: true, sandboxMode: "workspace-write", approvalPolicy: "never", networkAccessEnabled: true, additionalDirectories: [path.join(ROOT, ".cache")] };
+  const opcoes = { workingDirectory: dir, skipGitRepoCheck: true, sandboxMode: "workspace-write", approvalPolicy: "never", networkAccessEnabled: true, additionalDirectories: [path.join(ROOT, ".cache")], ...(modelo && { model: modelo }), ...(esforco && { modelReasoningEffort: esforco }) };
   const c = new Codex({ env: limpo() });
   const th = sessao ? c.resumeThread(sessao, opcoes) : c.startThread(opcoes);
   const textos = new Map(); let falou = false;

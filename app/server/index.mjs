@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { motores, acharEstilo, lerProjeto, salvarProjeto, listarProjetos, arquivosDe, criarProjeto, planejar, executar, dirDe, PROJETOS, ROOT } from "../../engines/nucleo.mjs";
 import { PY } from "../../engines/comum.mjs";
-import { agentes, codexConectado, codexEntrar } from "./agentes.mjs";
+import { agentes, codexConectado, codexEntrar, modelos, escolha } from "./agentes.mjs";
+import { lerAjustes, salvarAjustes, chaveFish, modeloFish, saldoFish, fish, idDaVoz, CHAVE_DO_PC, MODELOS_FISH } from "../../engines/ajustes.mjs";
 
 const PORTA = Number(process.env.PORT) || 4173;
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "../web/dist");
@@ -49,7 +50,7 @@ function contexto(msgs, agente) {
   return `<conversa_com_outro_agente>\nO usuário conversou sobre este projeto com outro agente. Os arquivos da pasta já refletem esse trabalho.\n\n${t}\n</conversa_com_outro_agente>\n\n`;
 }
 
-async function conversar(id, { texto, agente, modo, anexos = [] }) {
+async function conversar(id, { texto, agente, modo, anexos = [], modelo, esforco }) {
   if (vivos.has(id)) throw new Erro(409, "O agente ainda está trabalhando. Espere terminar ou clique em parar.");
   if (!agentes[agente]) throw new Erro(400, "Agente desconhecido");
   texto = String(texto ?? "").trim().slice(0, 20000); if (!texto && !anexos.length) throw new Erro(400, "Escreva uma mensagem");
@@ -77,7 +78,7 @@ async function conversar(id, { texto, agente, modo, anexos = [] }) {
   const envio = contexto(msgs.slice(0, -1), agente) + texto + (anexos.length ? `\n\nArquivos anexados pelo usuário:\n${anexos.map((a) => "- anexos/" + a).join("\n")}` : "");
   (async () => {
     try {
-      for await (const e of agentes[agente]({ texto: envio, dir, sessao: p.sessoes?.[agente], modo: modo === "direto" ? "direto" : "perguntar", permitidos, sinal: ac.signal, pedir })) {
+      for await (const e of agentes[agente]({ texto: envio, dir, sessao: p.sessoes?.[agente], modo: ["direto", "auto"].includes(modo) ? modo : "perguntar", permitidos, sinal: ac.signal, pedir, ...escolha(agente, modelo, esforco) })) {
         if (e.t === "sessao") { const q = lerProjeto(id); q.sessoes = { ...q.sessoes, [agente]: e.id }; salvarProjeto(q); continue; }
         if (e.t === "texto") { const u = m.partes.at(-1); if (u?.t === "texto") u.texto += e.texto; else if (e.texto.trim()) m.partes.push({ t: "texto", texto: e.texto.trimStart() }); }
         else if (e.t === "passo") { const a = m.partes.find((x) => x.t === "passo" && x.id === e.id); if (a) Object.assign(a, Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined))); else if (e.nome) m.partes.push({ ...e, detalhe: e.detalhe && String(e.detalhe).slice(0, 1500) }); }
@@ -153,8 +154,54 @@ function amostra(voz) {
   return gerando.get(voz);
 }
 
+// ------------------------------------------------------------------ configuracoes (Fish Audio)
+const IDIOMA = { pt: "português", en: "inglês", es: "espanhol", fr: "francês", de: "alemão", it: "italiano", pl: "polonês", ja: "japonês", zh: "chinês", ko: "coreano", ru: "russo", ar: "árabe", nl: "holandês", tr: "turco", hi: "hindi" };
+const nomeIdioma = (l) => IDIOMA[l] ?? l;
+/** o que a tela pode ver: nunca a chave, so o final dela */
+function ajustesPublicos() {
+  const f = lerAjustes().fish ?? {}, chave = chaveFish();
+  return { fish: { conectada: !!chave, final: chave ? chave.slice(-4) : "", doSistema: !!process.env.FISH_API_KEY?.trim(), modelo: modeloFish(), modelos: MODELOS_FISH,
+    vozes: f.vozes ?? [], chaveNoPc: !chave && fs.existsSync(CHAVE_DO_PC), saldo: f.saldo } };
+}
+const mexerFish = (f) => { const a = lerAjustes(); a.fish = f({ ...(a.fish ?? {}) }); salvarAjustes(a); const p = ajustesPublicos(); emitir({ t: "ajustes", ajustes: p }); return p; };
+async function guardarChave(chave) {
+  chave = String(chave ?? "").trim(); if (!/^[\w-]{16,200}$/.test(chave)) throw new Erro(400, "Essa chave não parece completa. Copie de novo a chave inteira no site do Fish Audio.");
+  const saldo = await saldoFish(chave); // testa antes de guardar
+  return mexerFish((f) => ({ ...f, chave, saldo: { valor: saldo, em: Date.now() } }));
+}
+const vozDoModelo = (o) => ({ id: o._id, nome: String(o.title ?? "Voz sem nome").trim().slice(0, 60), idioma: nomeIdioma(o.languages?.[0] ?? ""), idiomas: (o.languages ?? []).map(nomeIdioma), descricao: String(o.description ?? "").trim().slice(0, 140), usos: o.task_count ?? 0, amostra: !!o.samples?.[0]?.audio });
+const amostrasFish = new Map();
+function amostraFish(id) {
+  const f = path.join(ROOT, ".cache/vozes", `fish-${id}.mp3`); if (fs.existsSync(f)) return f;
+  if (!amostrasFish.has(id)) amostrasFish.set(id, (async () => {
+    const o = await (await fish("/model/" + id)).json(), url = o.samples?.find((x) => x.audio)?.audio;
+    if (!url || !/^https:\/\/[\w.-]+\.fish\.audio\//.test(url)) throw new Erro(404, "Esta voz não tem amostra para ouvir.");
+    const r = await fetch(url, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Erro(502, "Não consegui baixar a amostra desta voz.");
+    fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", Buffer.from(await r.arrayBuffer())); fs.renameSync(f + ".tmp", f); return f;
+  })().finally(() => amostrasFish.delete(id)));
+  return amostrasFish.get(id);
+}
+
 const rotas = [
-  ["GET", "/api/estado", async () => ({ motores: catalogo, projetos: listar(), tarefas: tarefas.map(publico), codex: await codexConectado() })],
+  ["GET", "/api/ajustes", () => ajustesPublicos()],
+  ["POST", "/api/ajustes/fish/chave", async (req) => { const { chave, doComputador } = await corpo(req, 5000);
+    if (!doComputador) return guardarChave(chave);
+    let k = ""; try { k = fs.readFileSync(CHAVE_DO_PC, "utf8"); } catch { throw new Erro(404, "Não achei nenhuma chave do Fish Audio guardada neste computador."); }
+    return guardarChave(k); }],
+  ["DELETE", "/api/ajustes/fish/chave", () => mexerFish(({ chave, saldo, ...f }) => f)],
+  ["PUT", "/api/ajustes/fish", async (req) => { const { modelo } = await corpo(req, 5000); if (!MODELOS_FISH.some((m) => m.id === modelo)) throw new Erro(400, "Modelo desconhecido"); return mexerFish((f) => ({ ...f, modelo })); }],
+  ["GET", "/api/ajustes/fish/saldo", async () => { const valor = await saldoFish(); mexerFish((f) => ({ ...f, saldo: { valor, em: Date.now() } })); return { valor }; }],
+  ["GET", "/api/fish/buscar", async (req) => {
+    const u = new URL(req.url, "http://x"), q = (u.searchParams.get("q") ?? "").trim().slice(0, 60), l = u.searchParams.get("idioma") ?? "";
+    if (!q) throw new Erro(400, "Escreva o que procura, por exemplo: narrador");
+    const o = await (await fish(`/model?page_size=24&sort_by=task_count&title=${encodeURIComponent(q)}${/^[a-z]{2}$/.test(l) ? "&language=" + l : ""}`)).json();
+    return { vozes: (o.items ?? []).filter((x) => x.type === "tts" && x.state === "trained" && !x.dmca_taken_down).slice(0, 16).map(vozDoModelo) };
+  }],
+  ["POST", "/api/ajustes/fish/vozes", async (req) => { const { voz } = await corpo(req, 5000), id = (() => { try { return idDaVoz(voz); } catch (e) { throw new Erro(400, e.message); } })();
+    const v = vozDoModelo(await (await fish("/model/" + id)).json());
+    return mexerFish((f) => ({ ...f, vozes: [...(f.vozes ?? []).filter((x) => x.id !== id), { id: v.id, nome: v.nome, idioma: v.idioma }] })); }],
+  ["DELETE", "/api/ajustes/fish/vozes/:id", (_, id) => mexerFish((f) => ({ ...f, vozes: (f.vozes ?? []).filter((x) => x.id !== id) }))],
+  ["GET", "/api/estado", async () => ({ motores: catalogo, projetos: listar(), tarefas: tarefas.map(publico), codex: await codexConectado(), modelos: modelos(), ajustes: ajustesPublicos() })],
   ["POST", "/api/projetos", async (req) => { const p = resumo(criarProjeto(await corpo(req))); emitir({ t: "projetos", projetos: listar() }); return p; }],
   ["GET", "/api/projetos/:id", (_, id) => ({ projeto: resumo(lerProjeto(id)), arquivos: arquivosDe(id), mensagens: conversa(id) })],
   ["DELETE", "/api/projetos/:id", (_, id) => {
@@ -205,6 +252,7 @@ const servidor = http.createServer(async (req, res) => {
     if ((x = /^\/capa\/(\w+)\/(\w+)$/.exec(p))) { const { m, e } = acharEstilo(x[1], x[2]); return arquivo(req, res, m.capa(e), "max-age=3600"); }
     if ((x = /^\/midia\/([^/]+)\/(saida|quadros|anexos|conferencia)\/([^/\\]+)$/.exec(p))) return arquivo(req, res, path.join(dirDe(x[1]), x[2], path.basename(x[3])));
     if ((x = /^\/amostra\/([a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural)$/.exec(p))) return arquivo(req, res, await amostra(x[1]), "max-age=86400");
+    if ((x = /^\/amostra\/fish\/([0-9a-f]{32})$/.exec(p))) return arquivo(req, res, await amostraFish(x[1]), "max-age=86400");
     for (const r of rotas) { const k = r.m === req.method && r.re.exec(p); if (k) { const o = await r.f(req, ...k.slice(1)); res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); return res.end(JSON.stringify(o)); } }
     if (p.startsWith("/api/")) throw new Erro(404, "Endereço não encontrado");
     const f = path.join(DIST, path.normalize(p)); const ok = f.startsWith(DIST + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile();
