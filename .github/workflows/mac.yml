@@ -1,0 +1,53 @@
+# Instala o Estúdio num Mac de verdade (Apple Silicon) e faz vídeos de teste com os três motores.
+# Os vídeos ficam para baixar na página da execução (Actions > Teste no Mac > videos-mac).
+name: Teste no Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "LICENSE"]
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: astral-sh/setup-uv@v6
+      - name: ffmpeg
+        run: brew install ffmpeg
+      - name: Instalar (o mesmo instalar.sh do usuário)
+        run: bash ./instalar.sh
+      - name: Testes das regras do chat
+        run: npm --prefix app test
+      - name: Ligar o Estúdio e abrir a página
+        run: |
+          node app/server/index.mjs > servidor.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/api/estado > estado.json && break; sleep 1; done
+          node -e "const o=require('./estado.json'); console.log('motores', o.motores.map(m=>m.id).join(', '), '| estilos', o.motores.flatMap(m=>m.estilos).length); if (o.motores.length !== 3) process.exit(1)"
+          curl -sf http://127.0.0.1:4173/ | grep -q '<div id="app">'
+          curl -sf -o /dev/null http://127.0.0.1:4173/capa/stickman/B3
+          curl -sf -o amostra.mp3 http://127.0.0.1:4173/amostra/pt-BR-AntonioNeural && ls -l amostra.mp3
+      - name: "Vídeo: Boneco palito (TV retrô), com narração"
+        run: |
+          node estudio.mjs novo --motor stickman --estilo B3 --formato 16:9 --titulo "mac palito"
+          node estudio.mjs render projects/mac-palito
+          node estudio.mjs conferir projects/mac-palito
+      - name: "Vídeo: Maquete 3D (Diorama)"
+        run: |
+          node estudio.mjs novo --motor shorts3d --estilo DIO --titulo "mac maquete"
+          node estudio.mjs render projects/mac-maquete
+      - name: "Prévia: Curta 3D"
+        run: |
+          node estudio.mjs novo --motor cartoon3d --estilo C3D --titulo "mac curta"
+          node estudio.mjs previa projects/mac-curta 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: videos-mac
+          path: |
+            projects/*/saida/*.mp4
+            projects/*/conferencia/report.md
+            servidor.log

@@ -18,9 +18,34 @@ git clone --recurse-submodules https://github.com/ALECSANDERST/estudio-de-animac
 3. Dentro da pasta, dê dois cliques em **Instalar.cmd** (leva alguns minutos).
 4. Para o chat funcionar, entre uma vez no Claude Code e/ou no Codex pelo terminal (`claude` e `codex login`).
 
+## Instalar (Mac, inclusive Mac mini M4)
+
+Funciona em qualquer Mac com chip Apple (M1 a M4) ou Intel, com macOS recente.
+
+1. Instale o [Homebrew](https://brew.sh) e, no Terminal, as ferramentas:
+
+```bash
+xcode-select --install
+brew install node uv ffmpeg
+```
+
+2. Baixe com os projetos originais juntos:
+
+```bash
+git clone --recurse-submodules https://github.com/ALECSANDERST/estudio-de-animacao.git
+```
+
+3. Dentro da pasta, dê dois cliques em **Instalar.command** (leva alguns minutos). Se o Mac disser que não pode abrir,
+   clique com o botão direito no arquivo, escolha **Abrir** e confirme. Também dá para rodar `./instalar.sh` no Terminal.
+4. Para o chat funcionar, entre uma vez no Claude Code e/ou no Codex pelo Terminal (`claude` e `codex login`).
+
+Cada mudança enviada ao GitHub é testada sozinha num Mac com chip Apple (aba **Actions**, "Teste no Mac"): o teste instala
+tudo e faz vídeos com os três motores.
+
 ## Usar
 
-1. Dê dois cliques em **Abrir Estúdio.cmd**. A janela preta que abre é o motor: deixe-a aberta enquanto usa.
+1. Dê dois cliques em **Abrir Estúdio.cmd** (Windows) ou **Abrir Estúdio.command** (Mac). A janela que abre é o motor:
+   deixe-a aberta enquanto usa.
 2. Escolha um estilo, conte a ideia e clique em **Criar e pedir o roteiro**.
 3. Aprove o roteiro na conversa. Depois peça mudanças em português mesmo.
 
@@ -38,12 +63,22 @@ escolha **Fish Audio** em "Voz da narração".
 - Cada frase gerada fica guardada em `.cache/fish`. Gerar a mesma fala de novo não gasta saldo.
 - O Fish não informa o tempo de cada palavra. O estúdio estima esse tempo dentro de cada frase; a frase inteira entra no tempo certo.
 
+## Desenhos feitos pelo Codex
+
+Nos estilos "Desenhados por IA" (Traço mínimo, Desenho colorido, Suspense, Apresentador, Meme, Mitologia), o agente
+escreve `desenhos.json` com os pedidos e roda `node estudio.mjs desenhos .`. O Codex gera cada imagem com o login do
+ChatGPT deste computador, sem chave de API, e as imagens ficam em `desenhos/`.
+
+- Primeiro sai uma ficha de cada personagem, que serve de modelo para as cenas. É isso que mantém o personagem igual.
+- Só é gerado de novo o que mudou. Para refazer uma imagem: `node estudio.mjs desenhos . cena03.png`.
+- Cada imagem gasta um pouco do limite do plano do ChatGPT. Precisa do Codex conectado (pela conversa de um projeto).
+
 ## O que cada grupo de estilos precisa
 
 | Grupo | Sai pronto do PC? |
 |---|---|
 | Curta 3D, Diorama, Pátio realista, Palácio, Trilho, Lousa, Teatro de pixel, TV retrô, Cotidiano | Sim |
-| Traço mínimo, Desenho colorido, Suspense, Apresentador, Meme, Mitologia | Só depois de anexar desenhos feitos numa IA de imagem |
+| Traço mínimo, Desenho colorido, Suspense, Apresentador, Meme, Mitologia | Sim, com o Codex conectado (ele desenha as cenas) |
 | Os dez estilos A1 a A10 | Só depois de anexar clipes feitos num gerador de vídeo, como o Google Flow |
 
 ## Como está organizado

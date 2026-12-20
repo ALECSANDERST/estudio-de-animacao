@@ -5,14 +5,32 @@ import { Botao, Janela, Opcoes, Ouvir, useTela } from "./ui";
 
 const GRUPOS: { modo: Modo; titulo: string; texto: string }[] = [
   { modo: "local", titulo: "Saem prontos daqui", texto: "Do roteiro ao vídeo final, tudo no seu computador." },
-  { modo: "imagem", titulo: "Precisam de desenhos", texto: "O agente escreve os pedidos, você gera as imagens numa IA e anexa no chat. A animação sai daqui." },
+  { modo: "imagem", titulo: "Desenhados por IA", texto: "O Codex desenha as cenas com o seu login do ChatGPT e a animação sai daqui, tudo no automático. Se preferir, anexe desenhos seus no chat." },
   { modo: "video", titulo: "Precisam de um gerador de vídeo", texto: "Você recebe roteiro e pedidos prontos para usar no Google Flow ou parecido. Depois anexa os clipes e o filme é montado aqui." },
 ];
-/** vozes gratis (Microsoft), agrupadas por idioma */
+/** vozes gratis (Microsoft), agrupadas por idioma e pais (o sotaque vem da voz) */
 const VOZES: { id: string; nome: string; idioma: string }[] = [
-  ["pt-BR-AntonioNeural", "Antônio", "Português"], ["pt-BR-FranciscaNeural", "Francisca", "Português"], ["pt-BR-ThalitaMultilingualNeural", "Thalita", "Português"],
-  ["en-US-AndrewMultilingualNeural", "Andrew", "Inglês"], ["en-US-AvaMultilingualNeural", "Ava", "Inglês"], ["en-US-BrianMultilingualNeural", "Brian", "Inglês"],
-  ["es-MX-JorgeNeural", "Jorge (México)", "Espanhol"], ["es-ES-ElviraNeural", "Elvira (Espanha)", "Espanhol"], ["fr-FR-YvesNeural", "Yves", "Francês"], ["fr-FR-YvetteNeural", "Yvette", "Francês"], ["de-DE-ChristophNeural", "Christoph", "Alemão"], ["de-DE-TanjaNeural", "Tanja", "Alemão"],
+  ["pt-BR-AntonioNeural", "Antônio", "Português do Brasil"], ["pt-BR-FranciscaNeural", "Francisca", "Português do Brasil"], ["pt-BR-ThalitaMultilingualNeural", "Thalita", "Português do Brasil"],
+  ["pt-PT-DuarteNeural", "Duarte", "Português de Portugal"], ["pt-PT-RaquelNeural", "Raquel", "Português de Portugal"],
+  ["en-US-AndrewMultilingualNeural", "Andrew", "Inglês dos Estados Unidos"], ["en-US-AvaMultilingualNeural", "Ava", "Inglês dos Estados Unidos"], ["en-US-BrianMultilingualNeural", "Brian", "Inglês dos Estados Unidos"],
+  ["en-GB-OliverNeural", "Oliver", "Inglês do Reino Unido"], ["en-GB-HollieNeural", "Hollie", "Inglês do Reino Unido"],
+  ["en-AU-WilliamMultilingualNeural", "William", "Inglês da Austrália"], ["en-AU-NatashaNeural", "Natasha", "Inglês da Austrália"],
+  ["en-IE-ConnorNeural", "Connor", "Inglês da Irlanda"], ["en-IE-EmilyNeural", "Emily", "Inglês da Irlanda"],
+  ["en-IN-PrabhatNeural", "Prabhat", "Inglês da Índia"], ["en-IN-NeerjaExpressiveNeural", "Neerja", "Inglês da Índia"],
+  ["es-MX-JorgeNeural", "Jorge", "Espanhol do México"], ["es-ES-ElviraNeural", "Elvira", "Espanhol da Espanha"],
+  ["es-AR-TomasNeural", "Tomás", "Espanhol da Argentina"], ["es-AR-ElenaNeural", "Elena", "Espanhol da Argentina"],
+  ["es-CO-GonzaloNeural", "Gonzalo", "Espanhol da Colômbia"], ["es-CO-SalomeNeural", "Salomé", "Espanhol da Colômbia"],
+  ["es-CL-LorenzoNeural", "Lorenzo", "Espanhol do Chile"], ["es-CL-CatalinaNeural", "Catalina", "Espanhol do Chile"],
+  ["es-PE-AlexNeural", "Alex", "Espanhol do Peru"], ["es-PE-CamilaNeural", "Camila", "Espanhol do Peru"],
+  ["es-US-AlonsoNeural", "Alonso", "Espanhol dos Estados Unidos"], ["es-US-PalomaNeural", "Paloma", "Espanhol dos Estados Unidos"],
+  ["fr-FR-YvesNeural", "Yves", "Francês da França"], ["fr-FR-YvetteNeural", "Yvette", "Francês da França"],
+  ["fr-CA-AntoineNeural", "Antoine", "Francês do Canadá"], ["fr-CA-SylvieNeural", "Sylvie", "Francês do Canadá"],
+  ["fr-BE-GerardNeural", "Gérard", "Francês da Bélgica"], ["fr-BE-CharlineNeural", "Charline", "Francês da Bélgica"],
+  ["fr-CH-FabriceNeural", "Fabrice", "Francês da Suíça"], ["fr-CH-ArianeNeural", "Ariane", "Francês da Suíça"],
+  ["de-DE-ChristophNeural", "Christoph", "Alemão da Alemanha"], ["de-DE-TanjaNeural", "Tanja", "Alemão da Alemanha"],
+  ["de-AT-JonasNeural", "Jonas", "Alemão da Áustria"], ["de-AT-IngridNeural", "Ingrid", "Alemão da Áustria"],
+  ["de-CH-JanNeural", "Jan", "Alemão da Suíça"], ["de-CH-LeniNeural", "Leni", "Alemão da Suíça"],
+  ["it-IT-DiegoNeural", "Diego", "Italiano"], ["it-IT-IsabellaNeural", "Isabella", "Italiano"],
 ].map(([id, nome, idioma]) => ({ id, nome, idioma }));
 const DURACOES: [string, number[]][] = [["Curto: Shorts, Reels e TikTok", [10, 15, 20, 30, 45, 60]], ["Médio", [90, 120, 180, 240, 300]], ["Longo: YouTube", [420, 600, 900]]];
 const dicaDuracao = (s: number) => s <= 60 ? "Bom para Shorts, Reels e TikTok." : s <= 300 ? "Vídeo médio: o roteiro fica mais completo." : "Vídeo longo: leva bem mais tempo para gerar.";
@@ -36,7 +54,7 @@ function EscolhaVoz({ voz, setVoz }: { voz: string; setVoz: (v: string) => void 
           <select id="voz" className="campo min-w-0" value={atual?.id ?? ""} onChange={(e) => setVoz(e.target.value)} aria-describedby="ajuda-voz">
             {porIdioma(lista).map(([idioma, vs]) => <optgroup key={idioma} label={idioma}>{vs.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}</optgroup>)}</select>
           {atual && <Ouvir key={atual.id} voz={atual.id} nome={atual.nome} />}</div>
-        <Ajuda id="ajuda-voz">{tipo === "fish" ? <>Pago: usa o saldo do seu Fish Audio{f.saldo ? ` (agora ${dinheiro(f.saldo.valor)})` : ""}. Mais vozes em <a href="#/configuracoes" className="text-azul underline">Configurações</a>.</> : "Grátis e sem cadastro. O roteiro sai no idioma da voz."}</Ajuda></>}
+        <Ajuda id="ajuda-voz">{tipo === "fish" ? <>Pago: usa o saldo do seu Fish Audio{f.saldo ? ` (agora ${dinheiro(f.saldo.valor)})` : ""}. Mais vozes em <a href="#/configuracoes" className="text-azul underline">Configurações</a>.</> : "Grátis e sem cadastro. O roteiro sai no idioma e no sotaque do país da voz."}</Ajuda></>}
   </div>;
 }
 

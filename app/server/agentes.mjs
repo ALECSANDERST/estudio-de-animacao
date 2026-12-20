@@ -19,7 +19,7 @@ const limpo = () => {
 };
 
 // ------------------------------------------------------------------ traducao dos passos para quem e leigo
-const ACAO = { voz: "Gravando a narração", som: "Criando música e efeitos", quadros: "Conferindo imagens da cena", previa: "Gerando a prévia", render: "Renderizando o vídeo", conferir: "Conferindo a qualidade do vídeo" };
+const ACAO = { desenhos: "Desenhando as cenas com o Codex", voz: "Gravando a narração", som: "Criando música e efeitos", quadros: "Conferindo imagens da cena", previa: "Gerando a prévia", render: "Renderizando o vídeo", conferir: "Conferindo a qualidade do vídeo" };
 const comando = (c) => {
   const m = /estudio\.mjs"?\s+(\w+)/.exec(c ?? ""); if (m && ACAO[m[1]]) return ACAO[m[1]];
   return "Rodou um comando";
@@ -41,7 +41,10 @@ function descrever(nome, i = {}) {
 
 // ------------------------------------------------------------------ permissoes do Claude Code
 // Le a linha de comando com cuidado. Na duvida devolve null, e null sempre vira pergunta ao usuario.
-const barra = (s) => s.replaceAll("\\", "/").replace(/^\/([a-z])\//i, "$1:/").toLowerCase();
+const WIN = process.platform === "win32";
+/** "/c/x" (Git Bash) so vira "c:/x" no Windows; no Mac e no Linux "/a/b" e um caminho de verdade */
+const unidade = (s) => (WIN ? s.replace(/^\/([a-z])\//i, "$1:/") : s);
+const barra = (s) => unidade(s.replaceAll("\\", "/")).toLowerCase();
 const RAIZ = barra(ROOT);
 const noEstudio = (p) => (barra(p) + "/").startsWith(RAIZ + "/");
 export function comandos(linha, dir) {
@@ -72,7 +75,7 @@ export function comandos(linha, dir) {
   fecha();
   let cwd = dir; // acompanha os `cd` para saber para onde "../x" aponta
   return r.map((tudo) => {
-    const caminho = (x) => path.resolve(cwd, x.replace(/^\/([a-z])\//i, "$1:/"));
+    const caminho = (x) => path.resolve(cwd, unidade(x));
     const grava = tudo.filter((x) => x.startsWith("\0>")).map((x) => caminho(x.slice(2))), a = tudo.filter((x) => !x.startsWith("\0>"));
     if (!a.length) return { prog: "", args: a, fora: true, grava };
     const prog = a[0].split(/[\\/]/).pop().replace(/\.exe$/i, "").toLowerCase();
@@ -88,7 +91,7 @@ export function comandos(linha, dir) {
 const LEITURA = new Set(["ls", "cat", "head", "tail", "grep", "wc", "pwd", "echo", "printf", "cd", "dir", "sort", "uniq", "cut", "tr", "stat", "file", "du", "basename", "dirname", "true", "sleep", "diff", "get-childitem", "get-content"]);
 const VIDEO = new Set(["python", "python3", "node", "ffmpeg", "ffprobe", "mkdir", "cp"]);
 const soLe = ({ prog, args }) => (LEITURA.has(prog) && !(prog === "sort" && args.some((a) => /^(-o|--output)/.test(a)))) || (prog === "sed" && args[1] === "-n" && /^[\d,$ ;p]+$/.test(args[2] ?? "")) || (prog === "find" && !args.some((a) => /^-(exec|ok|delete|fprint|fls)/.test(a))) || (["ffprobe"].includes(prog));
-const doEstudio = ({ prog, args, alvo }) => prog === "node" && barra(alvo ?? "") === ESTUDIO && /^(voz|som|quadros|previa|render|conferir|motores)$/.test(args[2] ?? "");
+const doEstudio = ({ prog, args, alvo }) => prog === "node" && barra(alvo ?? "") === ESTUDIO && /^(voz|som|quadros|desenhos|previa|render|conferir|motores)$/.test(args[2] ?? "");
 // ------------------------------------------------------------------ modelos e esforco que o usuario pode escolher
 const NIVEL = { auto: "Automático", minimal: "Mínimo", low: "Baixo", medium: "Médio", high: "Alto", xhigh: "Extra alto", max: "Máximo", ultra: "Ultra", persistent: "Persistente" };
 const nivel = (ids) => ["auto", ...ids].map((id) => ({ id, nome: NIVEL[id] ?? id }));
@@ -120,7 +123,9 @@ export function escolha(agente, modelo, esforco) {
 // ------------------------------------------------------------------ modo automatico: nunca pergunta, so nao deixa sair do projeto
 const FORA = "No modo automático o estúdio não deixa mexer fora da pasta deste projeto. Faça de outro jeito, dentro do projeto, sem pedir ao usuário.";
 const PERIGO = /\|\s*(sh|bash|zsh|iex|pwsh|powershell)\b|invoke-expression|\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b.*\|\s*iex|\bgit\s+push\b|\b(shutdown|format|reg|regedit|diskpart|bcdedit|takeown|icacls|net\s+user)\b|set-executionpolicy|\b(sudo|su)\s/i;
-const CAMINHOS = /[a-z]:[\\/][^\s"'`;|&)<>]*|(?<![\w.])\/[a-z]\/[^\s"'`;|&)<>]*/gi;
+// Windows: C:\x e /c/x | Mac e Linux: qualquer /x (menos endereco da internet e /dev/null)
+const CAMINHOS = WIN ? /[a-z]:[\\/][^\s"'`;|&)<>]*|(?<![\w.])\/[a-z]\/[^\s"'`;|&)<>]*/gi : /(?<![\w.:/~-])\/[^\s"'`;|&)<>]+/g;
+const LIVRES = /^\/dev\/(null|stdout|stderr)$/;
 function automatico(nome, i, dir) {
   const arq = i.file_path ?? i.notebook_path ?? i.path, abs = arq ? path.resolve(dir, arq) : dir;
   if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(nome)) return dentro(dir, abs) ? "sim" : "nao:" + FORA;
@@ -135,7 +140,7 @@ function automatico(nome, i, dir) {
     return "sim";
   }
   // linha que o leitor nao entende por inteiro: libera se todo caminho escrito nela fica dentro do estudio
-  const cam = (linha.replace(/\$\(pwd( -W)?\)|\$PWD\b/g, ".").match(CAMINHOS) ?? []).map((c) => c.replace(/^\/([a-z])\//i, "$1:/"));
+  const cam = (linha.replace(/\$\(pwd( -W)?\)|\$PWD\b/g, ".").match(CAMINHOS) ?? []).map(unidade).filter((c) => !LIVRES.test(c));
   return cam.every((c) => noEstudio(c)) && !/(^|[\s"'])\.\.[\\/]\.\.[\\/]\.\./.test(linha) ? "sim" : "nao:" + FORA;
 }
 

@@ -24,7 +24,8 @@ const modules = path.join(ENGINE, "node_modules");
 // --alias nome=pasta[,nome2=pasta2]: importacoes "nome/arquivo" leem da pasta (ex.: @voz = som/voice do projeto)
 const alias = Object.fromEntries((opt("alias") ?? "").split(",").filter(Boolean).map((s) => { const i = s.indexOf("="); return [s.slice(0, i), path.resolve(s.slice(i + 1))]; }));
 const CHROMES = [process.env.REMOTION_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].filter(Boolean);
+  "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"].filter(Boolean);
 const browserExecutable = CHROMES.find((p) => fs.existsSync(p)) ?? null;
 const common = { browserExecutable, logLevel: "error", chromeMode: "chrome-for-testing", chromiumOptions: { gl: "angle" }, timeoutInMilliseconds: 180000 };
 

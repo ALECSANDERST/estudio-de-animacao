@@ -33,7 +33,7 @@ function Chave({ f }: { f: Ajustes["fish"] }) {
     <div className="mt-3 flex flex-wrap gap-2">
       <Botao icone={indo === "saldo" ? LoaderCircle : RefreshCw} girando={indo === "saldo"} disabled={!!indo} onClick={saldo}>Atualizar saldo</Botao>
       {!f.doSistema && <><Botao icone={KeyRound} onClick={() => setTrocar(true)}>Trocar chave</Botao><Botao tom="leve" icone={Unplug} onClick={sair}>Desconectar</Botao></>}</div>
-    {f.doSistema && <p className="mt-2 text-xs text-grafite">Esta chave vem da variável FISH_API_KEY do Windows. Para trocar, mude a variável.</p>}
+    {f.doSistema && <p className="mt-2 text-xs text-grafite">Esta chave vem da variável FISH_API_KEY do sistema. Para trocar, mude a variável.</p>}
   </div>;
 
   return <div className="grid gap-4">

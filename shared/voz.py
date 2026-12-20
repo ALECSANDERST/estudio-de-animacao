@@ -23,7 +23,7 @@ SR = 48000
 def env():
     """O script original chama `python3` e `sleep`: no Windows eles vem do .venv e do Git."""
     e = dict(os.environ, PYTHONUTF8="1")
-    extra = [str(Path(sys.executable).parent), r"C:\Program Files\Git\usr\bin"]
+    extra = [str(Path(sys.executable).parent)] + ([r"C:\Program Files\Git\usr\bin"] if os.name == "nt" else [])
     e["PATH"] = os.pathsep.join(extra[:1] + [e.get("PATH", "")] + extra[1:])
     return e
 

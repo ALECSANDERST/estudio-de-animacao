@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Tabs, DropdownMenu } from "radix-ui";
-import { CircleAlert, CircleCheck, Clapperboard, Download, Ellipsis, FileText, FolderOpen, Images, LoaderCircle, Play, ScanSearch, Sparkles, Square, Trash2, TriangleAlert } from "lucide-react";
+import { Brush, CircleAlert, CircleCheck, Clapperboard, Download, Ellipsis, FileText, FolderOpen, Images, LoaderCircle, Play, ScanSearch, Sparkles, Square, Trash2, TriangleAlert } from "lucide-react";
 import { abrir, acharEstilo, api, avisar, duracao, midia, nomeArquivo, tamanho, tentar, useEstado, type Aberto, type Arquivo, type NomeTarefa, type Tarefa } from "./api";
 import { Botao, Janela, Pinos, Quadros24, relogio, useAgora, useTela } from "./ui";
 import { Chat } from "./Chat";
@@ -39,9 +39,9 @@ function laudo(r: string, lousa: boolean) {
 function Miniaturas({ id, itens, atual, escolher }: { id: string; itens: Arquivo[]; atual?: string; escolher: (c: string) => void }) {
   return <div className="shrink-0 overflow-x-auto px-3 pb-3"><ul className="flex w-max gap-2 p-0.5" aria-label="Versões e quadros">
     {itens.map((a) => {
-      const on = a.caminho === atual, I = a.nome.endsWith(".mp4") ? Play : FileText, img = a.tipo === "quadros";
+      const on = a.caminho === atual, I = a.nome.endsWith(".mp4") ? Play : FileText, img = a.tipo === "quadros" || a.tipo === "desenhos";
       return <li key={a.caminho}><button type="button" aria-pressed={on} onClick={() => escolher(a.caminho)} className={`flex h-14 items-center gap-2 overflow-hidden rounded-p text-left text-xs ${img ? "" : "px-3"} ${on ? "bg-[#8db8f7] text-tinta" : "bg-palco-2 text-giz hover:text-white"}`}>
-        {img ? <img src={midia(id, a)} alt={"Quadro " + a.nome.replace(/\.\w+$/, "")} loading="lazy" className={`h-full ${on ? "p-1" : ""}`} /> : <><I size={16} aria-hidden /><span><span className="block font-semibold">{nomeArquivo(a.nome)}</span>{tamanho(a.bytes)}</span></>}</button></li>;
+        {img ? <img src={midia(id, a)} alt={(a.tipo === "desenhos" ? "Desenho " : "Quadro ") + a.nome.replace(/\.\w+$/, "")} loading="lazy" className={`h-full ${on ? "p-1" : ""}`} /> : <><I size={16} aria-hidden /><span><span className="block font-semibold">{nomeArquivo(a.nome)}</span>{tamanho(a.bytes)}</span></>}</button></li>;
     })}</ul></div>;
 }
 
@@ -49,30 +49,32 @@ function Palco({ aberto, ocupado }: { aberto: Aberto; ocupado: boolean }) {
   const { projeto: p, arquivos } = aberto, estado = useEstado(), estilo = acharEstilo(estado, p.motor, p.estilo);
   const minhas = estado.tarefas.filter((t) => t.projeto === p.id), viva = minhas.find((t) => t.estado === "fila" || t.estado === "fazendo"), ultima = minhas[minhas.length - 1];
   const [sel, setSel] = useState<string>(), [rel, setRel] = useState<string>(), [visto, setVisto] = useState<string>();
-  const ehVideo = (a: Arquivo) => a.nome.endsWith(".mp4"), saida = arquivos.filter((a) => a.tipo === "saida" && !/^previa.*creditos/.test(a.nome)).sort((a, b) => +ehVideo(b) - +ehVideo(a)), quadros = arquivos.filter((a) => a.tipo === "quadros"), videos = saida.filter(ehVideo);
-  const ver = arquivos.find((a) => a.caminho === sel) ?? videos[0] ?? quadros[0] ?? saida[0], url = ver && midia(p.id, ver);
+  const ehVideo = (a: Arquivo) => a.nome.endsWith(".mp4"), saida = arquivos.filter((a) => a.tipo === "saida" && !/^previa.*creditos/.test(a.nome)).sort((a, b) => +ehVideo(b) - +ehVideo(a)), quadros = arquivos.filter((a) => a.tipo === "quadros"), desenhos = arquivos.filter((a) => a.tipo === "desenhos").sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true })), videos = saida.filter(ehVideo);
+  const ver = arquivos.find((a) => a.caminho === sel) ?? videos[0] ?? quadros[0] ?? desenhos[0] ?? saida[0], url = ver && midia(p.id, ver);
   useEffect(() => { // terminou algo agora: mostra o resultado
     if (!ultima || ultima.id === visto || ultima.estado !== "pronta") return;
     setVisto(ultima.id); if (Date.now() - (ultima.fim ?? 0) > 5000) return;
     if (ultima.resultado?.relatorio) return setRel(ultima.resultado.relatorio);
-    setSel(ultima.resultado?.caminho?.endsWith(".mp4") ? ultima.resultado.caminho : undefined);
-    avisar(ultima.tarefa === "quadros" ? "Quadros prontos" : ultima.tarefa === "previa" ? "Prévia pronta" : "Vídeo pronto");
+    setSel(ultima.resultado?.caminho?.endsWith(".mp4") ? ultima.resultado.caminho : ultima.tarefa === "desenhos" ? desenhos[0]?.caminho : undefined);
+    avisar(ultima.tarefa === "desenhos" ? "Desenhos prontos" : ultima.tarefa === "quadros" ? "Quadros prontos" : ultima.tarefa === "previa" ? "Prévia pronta" : "Vídeo pronto");
   }, [ultima, visto]);
   useEffect(() => { if (ultima?.tarefa === "quadros" && ultima.estado === "pronta" && !sel && quadros[0] && videos[0] && quadros[0].em > videos[0].em) setSel(quadros[0].caminho); }, [ultima, quadros, videos, sel]);
   const pedir = (tarefa: NomeTarefa, o = {}) => tentar(() => api("POST", `/api/projetos/${p.id}/tarefas`, { tarefa, ...o }));
+  const pedidosDesenho = estado.projetos.find((x) => x.id === p.id)?.pedidosDesenho ?? false;
   const montada = estado.projetos.find((x) => x.id === p.id)?.montada ?? false, travado = !!viva || ocupado || !montada, seis = Array.from({ length: 6 }, (_, i) => ((p.segundos * (i + 0.5)) / 6).toFixed(1)).join(",");
   return <section aria-label="Vídeo" className="palco flex h-full min-h-0 flex-col bg-palco text-white">
     <Pinos className="mx-auto mt-3 h-3 w-16 shrink-0 text-palco-2" />
     <div className="flex min-h-0 flex-1 items-center justify-center p-3 sm:p-4">
-      {!ver || !url ? <div className="max-w-sm text-center"><h2 className="titulo text-lg">Aqui aparece o seu vídeo</h2><p className="mt-2 text-sm text-giz">{estilo?.modo === "local" ? "Aprove o roteiro na conversa. Depois que a cena estiver montada, peça uma prévia." : "Aprove o roteiro na conversa. Os pedidos de imagem ou de vídeo também aparecem aqui."}</p></div>
+      {!ver || !url ? <div className="max-w-sm text-center"><h2 className="titulo text-lg">Aqui aparece o seu vídeo</h2><p className="mt-2 text-sm text-giz">{estilo?.modo === "local" ? "Aprove o roteiro na conversa. Depois que a cena estiver montada, peça uma prévia." : estilo?.modo === "imagem" ? "Aprove o roteiro na conversa. O Codex desenha as cenas e elas aparecem aqui antes de virar vídeo." : "Aprove o roteiro na conversa. Os pedidos de vídeo também aparecem aqui."}</p></div>
         : ver.nome.endsWith(".mp4") ? <video key={url} src={url} controls playsInline preload="metadata" className="max-h-full max-w-full rounded-p" aria-label={nomeArquivo(ver.nome)} />
           : /\.(jpe?g|png|webp)$/i.test(ver.nome) ? <img src={url} alt={nomeArquivo(ver.nome)} className="max-h-full max-w-full rounded-p object-contain" /> : <Texto url={url} />}
     </div>
-    {saida.length + quadros.length > 0 && <Miniaturas id={p.id} itens={[...saida, ...quadros]} atual={ver?.caminho} escolher={setSel} />}
+    {saida.length + quadros.length + desenhos.length > 0 && <Miniaturas id={p.id} itens={[...saida, ...quadros, ...desenhos]} atual={ver?.caminho} escolher={setSel} />}
     {!viva && ultima?.estado === "falhou" && <details className="shrink-0 bg-vermelho-claro px-4 py-3 text-sm text-tinta"><summary className="font-semibold"><CircleAlert size={18} className="mr-2 inline text-vermelho" aria-hidden />A geração não deu certo. Peça no chat: “corrija o erro da última geração”.</summary><pre className="mt-2 max-h-40 overflow-auto text-xs whitespace-pre-wrap">{ultima.erro}</pre></details>}
     <div className="shrink-0 border-t border-palco-2">{viva ? <Andamento t={viva} /> : <div className="flex flex-wrap items-center gap-2 p-3">
       <Botao tom="principal" icone={Clapperboard} className="max-sm:w-[calc(100%-3.25rem)]" disabled={travado} onClick={() => pedir("render")}>Gerar vídeo completo</Botao>
       <Botao tom="palco" icone={Play} className="max-sm:order-1" disabled={travado} onClick={() => pedir("previa", { segundos: 10 })}>Prévia de 10 s</Botao>
+      {estilo?.modo === "imagem" && <Botao tom="palco" icone={Brush} className="max-sm:order-1" disabled={!!viva || ocupado || !pedidosDesenho} onClick={() => pedir("desenhos")}>Gerar desenhos</Botao>}
       <Botao tom="palco" icone={Images} className="max-sm:order-1" disabled={travado} onClick={() => pedir("quadros", { quadros: seis })}>Tirar quadros</Botao>
       <DropdownMenu.Root><DropdownMenu.Trigger asChild><Botao tom="palco" icone={Ellipsis} soIcone="Mais opções" className="ml-auto" /></DropdownMenu.Trigger><DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={8} className="z-50 min-w-64 animate-aparece rounded-m bg-folha p-1.5 text-tinta ring-1 ring-linha">
@@ -81,7 +83,8 @@ function Palco({ aberto, ocupado }: { aberto: Aberto; ocupado: boolean }) {
           {["cartoon3d", "shorts3d"].includes(p.motor) && <DropdownMenu.Item className={ITEM} disabled={travado} onSelect={() => pedir("render", { alta: true })}><Sparkles size={18} aria-hidden />Gerar em resolução maior, mais lento</DropdownMenu.Item>}
           <DropdownMenu.Item className={ITEM} onSelect={() => void tentar(() => api("POST", `/api/projetos/${p.id}/pasta`))}><FolderOpen size={18} aria-hidden />Abrir a pasta dos vídeos</DropdownMenu.Item>
         </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
-      {(ocupado || !montada) && <p className="order-2 w-full text-xs text-giz">{ocupado ? "Os botões voltam quando o agente terminar." : "Os botões funcionam depois que a cena deste vídeo for montada."}</p>}
+      {(ocupado || !montada) && <p className="order-2 w-full text-xs text-giz">{ocupado ? "Os botões voltam quando o agente terminar." : estilo?.modo === "imagem" && !pedidosDesenho ? "Depois que o roteiro for aprovado, o agente escreve os desenhos e gera tudo sozinho." : "Os botões funcionam depois que a cena deste vídeo for montada."}</p>}
+      {estilo?.modo === "imagem" && !estado.codex && <p className="order-2 w-full text-xs text-[#ffcf8a]">Os desenhos são feitos pelo Codex. Conecte o Codex pela conversa (escolha Codex e clique em Conectar).</p>}
     </div>}</div>
     <Janela aberta={!!rel} fechar={() => setRel(undefined)} titulo="Conferência do vídeo">
       <ul className="grid gap-2.5">{rel && laudo(rel, p.estilo === "B9").map(([ok, t]) => <li key={t} className="flex gap-2.5">{ok ? <CircleCheck size={20} className="mt-0.5 shrink-0 text-verde" aria-label="Certo" /> : <TriangleAlert size={20} className="mt-0.5 shrink-0 text-ambar" aria-label="Atenção" />}{t}</li>)}</ul>

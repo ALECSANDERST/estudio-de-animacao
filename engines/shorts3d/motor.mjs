@@ -3,7 +3,7 @@
 // vendor/ fica intocado: cada projeto recebe uma COPIA do modelo, com as poucas trocas de caminho que o README do autor manda fazer.
 import fs from "node:fs";
 import path from "node:path";
-import { ROOT, copiar } from "../comum.mjs";
+import { ROOT, PY, copiar } from "../comum.mjs";
 
 const VENDOR = path.join(ROOT, "vendor/claude-shorts-skills");
 const SKILL = path.join(VENDOR, "skills/cartoon-3d-short");
@@ -90,7 +90,7 @@ registerRoot(() => <Composition id="Curta" component={${md.comp}} durationInFram
       + `(arquivo principal \`cena3d/${md.arquivo}.tsx\`; a duração é a constante \`${md.total === "COURT_FRAMES" ? "COURT_FRAMES" : "TOTAL"}\`, 30 quadros por segundo). `
       + "O som fica em `som/audio/` (timeline.py precisa espelhar as tomadas; a mixagem só roda depois que a voz existe). "
       + "A cena que veio é o exemplo do autor: história, personagens e tomadas novas têm de ser **nossas**."
-      + (md.ceu ? ` O céu que ilumina a cena é \`ceu/ceu.hdr\` + \`ceu/ceu.jpg\`. Para outro sol ou nuvens: \`"${path.join(ROOT, ".venv/Scripts/python.exe")}" "${path.join(AQUI, "ceu.py")}" publico/ceu --sol-alt 20 --sol-az 120 --nuvens 0.3\` (a pasta \`publico/\` passa a valer no lugar do céu padrão).` : "")
+      + (md.ceu ? ` O céu que ilumina a cena é \`ceu/ceu.hdr\` + \`ceu/ceu.jpg\`. Para outro sol ou nuvens: \`"${PY}" "${path.join(AQUI, "ceu.py")}" publico/ceu --sol-alt 20 --sol-az 120 --nuvens 0.3\` (a pasta \`publico/\` passa a valer no lugar do céu padrão).` : "")
       + (md.palavras ? " Este modelo marca cada tomada numa palavra da narração (`B(frase, \"palavra\")` em story.ts) e lê `som/voice/words.json` (campo `beat` = número da frase, a partir de 1). Antes da sua voz existir, ele usa `cena3d/exemplo/words.json`, palavras de mentira só para o exemplo abrir; com a voz nova, toda `B(...)`, `L(...)` e `W(...)` precisa apontar para palavras que existem nela." : "");
   },
   pastaVoz: "som/voice",

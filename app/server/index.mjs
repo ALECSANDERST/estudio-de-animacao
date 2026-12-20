@@ -24,7 +24,7 @@ setInterval(() => { for (const c of clientes) c.write(": vivo\n\n"); }, 20000).u
 fs.mkdirSync(PROJETOS, { recursive: true });
 const espera = new Map();
 fs.watch(PROJETOS, { recursive: true }, (_, f) => {
-  const [id, sub, nome] = String(f ?? "").split(/[\\/]/); if (!nome || !["saida", "quadros", "anexos"].includes(sub)) return;
+  const [id, sub, nome] = String(f ?? "").split(/[\\/]/); if (!nome || !["saida", "quadros", "desenhos", "anexos"].includes(sub)) return;
   clearTimeout(espera.get(id)); espera.set(id, setTimeout(() => { espera.delete(id); try { emitir({ t: "arquivos", projeto: id, arquivos: arquivosDe(id) }); } catch { /* projeto removido */ } }, 500));
 });
 
@@ -99,7 +99,7 @@ const tarefas = []; let atual = null;
 const publico = (t) => ({ id: t.id, projeto: t.projeto, tarefa: t.tarefa, estado: t.estado, progresso: t.progresso, etapa: t.etapa, erro: t.erro, resultado: t.resultado, em: t.em, inicio: t.inicio, fim: t.fim });
 const avisar = (t) => emitir({ t: "tarefa", tarefa: publico(t) });
 function criarTarefa(projeto, { tarefa, segundos, quadros, alta }) {
-  if (!["voz", "som", "quadros", "previa", "render", "conferir"].includes(tarefa)) throw new Erro(400, "Tarefa desconhecida");
+  if (!["voz", "som", "quadros", "desenhos", "previa", "render", "conferir"].includes(tarefa)) throw new Erro(400, "Tarefa desconhecida");
   if (vivos.has(projeto)) throw new Erro(409, "O agente está mexendo neste projeto. Espere ele terminar para gerar o vídeo.");
   if (tarefas.some((t) => t.projeto === projeto && ["fila", "fazendo"].includes(t.estado))) throw new Erro(409, "Já há uma geração em andamento neste projeto.");
   planejar(projeto, tarefa, { segundos, quadros, alta }); // valida antes de entrar na fila
@@ -107,7 +107,7 @@ function criarTarefa(projeto, { tarefa, segundos, quadros, alta }) {
   tarefas.push(t); if (tarefas.length > 60) tarefas.splice(0, tarefas.findIndex((x) => !["fila", "fazendo"].includes(x.estado)) + 1);
   avisar(t); girar(); return publico(t);
 }
-const ETAPA = { voz: "Gravando a narração", som: "Criando música e efeitos", quadros: "Desenhando os quadros", previa: "Gerando a prévia", render: "Renderizando o vídeo", conferir: "Conferindo o vídeo" };
+const ETAPA = { desenhos: "Desenhando as cenas com o Codex", voz: "Gravando a narração", som: "Criando música e efeitos", quadros: "Desenhando os quadros", previa: "Gerando a prévia", render: "Renderizando o vídeo", conferir: "Conferindo o vídeo" };
 async function girar() {
   if (atual) return; const t = tarefas.find((x) => x.estado === "fila"); if (!t) return;
   atual = t; t.estado = "fazendo"; t.inicio = Date.now(); t.etapa = ETAPA[t.tarefa]; avisar(t);
@@ -136,12 +136,12 @@ function montada(p) {
   return ["render.py", "render.mjs", "cena", "cena3d"].some((f) => novo(path.join(d, f)));
 }
 const listar = () => listarProjetos().map(resumo);
-const resumo = (p) => { const a = arquivosDe(p.id); const q = a.find((x) => x.tipo === "quadros"), v = a.find((x) => x.tipo === "saida" && x.nome.endsWith(".mp4")); return { ...p, sessoes: undefined, permitidos: undefined, video: v?.caminho, quadro: q?.caminho, ocupado: vivos.has(p.id), montada: montada(p) }; };
+const resumo = (p) => { const a = arquivosDe(p.id); const q = a.find((x) => x.tipo === "quadros"), v = a.find((x) => x.tipo === "saida" && x.nome.endsWith(".mp4")); return { ...p, sessoes: undefined, permitidos: undefined, video: v?.caminho, quadro: q?.caminho, ocupado: vivos.has(p.id), montada: montada(p), pedidosDesenho: fs.existsSync(path.join(dirDe(p.id), "desenhos.json")) }; };
 const catalogo = Object.values(motores).map((m) => ({ id: m.id, nome: m.nome, repositorio: m.repositorio, licenca: m.licenca, estilos: m.estilos.map(({ id, nome, descricao, modo, formatos, semVoz }) => ({ motor: m.id, id, nome, descricao, modo, formatos, semVoz: !!semVoz })) }));
 const corpo = (req, max = 200_000) => new Promise((ok, erro) => { const b = []; let n = 0; req.on("data", (c) => { n += c.length; if (n > max) { erro(new Erro(413, "Mensagem grande demais")); req.destroy(); } else b.push(c); }); req.on("end", () => { try { ok(JSON.parse(Buffer.concat(b).toString("utf8") || "{}")); } catch { erro(new Erro(400, "Pedido inválido")); } }); req.on("error", erro); });
 const script = (args) => new Promise((ok) => { const f = spawn(process.execPath, [path.join(ROOT, "estudio.mjs"), ...args], { cwd: ROOT, windowsHide: true }); let s = ""; f.stdout.on("data", (b) => (s += b)); f.stderr.on("data", (b) => (s += b)); f.on("close", (c) => ok({ ok: c === 0, texto: s.trim() })); });
 
-const FRASE = { pt: "Oi! Esta é a voz que vai contar a sua história.", en: "Hi! This is the voice that will tell your story.", es: "¡Hola! Esta es la voz que va a contar tu historia.", fr: "Bonjour ! Voici la voix qui racontera votre histoire.", de: "Hallo! Das ist die Stimme, die deine Geschichte erzählt." };
+const FRASE = { pt: "Oi! Esta é a voz que vai contar a sua história.", en: "Hi! This is the voice that will tell your story.", es: "¡Hola! Esta es la voz que va a contar tu historia.", fr: "Bonjour ! Voici la voix qui racontera votre histoire.", de: "Hallo! Das ist die Stimme, die deine Geschichte erzählt.", it: "Ciao! Questa è la voce che racconterà la tua storia." };
 const gerando = new Map();
 function amostra(voz) {
   const f = path.join(ROOT, ".cache/vozes", voz + ".mp3"); if (fs.existsSync(f)) return f;
@@ -214,7 +214,7 @@ const rotas = [
   ["POST", "/api/projetos/:id/permissao", async (req, id) => { const { pedido, resposta } = await corpo(req); const f = vivos.get(id)?.pedidos.get(pedido); if (!f) throw new Erro(410, "Este pedido já não está mais valendo."); f(["sim", "sempre"].includes(resposta) ? resposta : "nao"); return { ok: true }; }],
   ["POST", "/api/projetos/:id/tarefas", async (req, id) => { dirDe(id); return criarTarefa(id, await corpo(req)); }],
   ["POST", "/api/tarefas/:id/parar", (_, id) => { const t = tarefas.find((x) => x.id === id); if (t?.estado === "fila") { t.estado = "cancelada"; avisar(t); } else if (t?.estado === "fazendo") { t.cancelada = true; t.parar?.(); } return { ok: true }; }],
-  ["POST", "/api/projetos/:id/pasta", (_, id) => { spawn("explorer.exe", [path.join(dirDe(id), "saida")], { detached: true, stdio: "ignore" }).unref(); return { ok: true }; }],
+  ["POST", "/api/projetos/:id/pasta", (_, id) => { const abrir = { win32: "explorer.exe", darwin: "open" }[process.platform] ?? "xdg-open"; spawn(abrir, [path.join(dirDe(id), "saida")], { detached: true, stdio: "ignore" }).on("error", () => {}).unref(); return { ok: true }; }],
   ["PUT", "/api/projetos/:id/anexos/:nome", (req, id, nome) => new Promise((ok, erro) => {
     const ext = path.extname(nome).toLowerCase(); if (!/^\.(jpe?g|png|webp|gif|mp4|mov|webm|mp3|wav|m4a|txt|md|json|pdf)$/.test(ext)) return erro(new Erro(415, "Tipo de arquivo não aceito. Use imagem, vídeo, áudio, texto ou PDF."));
     const base = path.basename(nome, path.extname(nome)).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w-]+/g, "-").slice(0, 60) || "anexo", pasta = path.join(dirDe(id), "anexos"); fs.mkdirSync(pasta, { recursive: true });
@@ -250,7 +250,7 @@ const servidor = http.createServer(async (req, res) => {
     if (p === "/api/eventos") { res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" }); res.write("retry: 1500\n\n"); clientes.add(res); req.on("close", () => clientes.delete(res)); return; }
     let x;
     if ((x = /^\/capa\/(\w+)\/(\w+)$/.exec(p))) { const { m, e } = acharEstilo(x[1], x[2]); return arquivo(req, res, m.capa(e), "max-age=3600"); }
-    if ((x = /^\/midia\/([^/]+)\/(saida|quadros|anexos|conferencia)\/([^/\\]+)$/.exec(p))) return arquivo(req, res, path.join(dirDe(x[1]), x[2], path.basename(x[3])));
+    if ((x = /^\/midia\/([^/]+)\/(saida|quadros|desenhos|anexos|conferencia)\/([^/\\]+)$/.exec(p))) return arquivo(req, res, path.join(dirDe(x[1]), x[2], path.basename(x[3])));
     if ((x = /^\/amostra\/([a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural)$/.exec(p))) return arquivo(req, res, await amostra(x[1]), "max-age=86400");
     if ((x = /^\/amostra\/fish\/([0-9a-f]{32})$/.exec(p))) return arquivo(req, res, await amostraFish(x[1]), "max-age=86400");
     for (const r of rotas) { const k = r.m === req.method && r.re.exec(p); if (k) { const o = await r.f(req, ...k.slice(1)); res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); return res.end(JSON.stringify(o)); } }
