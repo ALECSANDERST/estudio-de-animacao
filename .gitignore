@@ -10,3 +10,8 @@ projects/
 out/
 .cache/
 .claude/settings.local.json
+# Obsidian: o que muda a cada vez que o cofre é aberto
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
+docs/.trash/
+.DS_Store

@@ -22,11 +22,13 @@ const AO_MESMO_TEMPO = 3;
 const diz = (o) => console.log(JSON.stringify(o));
 const sair = (m) => { console.error(m); process.exit(1); };
 
+/** [programa, argumentos iniciais]. Windows: o codex.exe direto. Mac e Linux: o mesmo Node que roda o estudio abre o
+ *  codex.js da pasta app (ele escolhe sozinho a versao do processador: Apple Silicon ou Intel). */
 function codexExe() {
   const win = path.join(ROOT, "app/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe");
-  if (process.platform === "win32" && fs.existsSync(win)) return win;
-  const nix = fs.existsSync(path.join(ROOT, "app/node_modules/.bin/codex")) ? path.join(ROOT, "app/node_modules/.bin/codex") : "codex";
-  return nix;
+  if (process.platform === "win32" && fs.existsSync(win)) return [win, []];
+  const js = path.join(ROOT, "app/node_modules/@openai/codex/bin/codex.js");
+  return fs.existsSync(js) ? [process.execPath, [js]] : ["codex", []];
 }
 
 /** uma imagem: o Codex gera, e nos copiamos o arquivo que ele guardou em ~/.codex/generated_images/<conversa>/ */
@@ -44,7 +46,7 @@ function gerar(dir, item, estilo, formato) {
   ].filter(Boolean).join("\n\n");
   const args = ["exec", "--json", "--skip-git-repo-check", "-s", "read-only", "-C", dir, "-c", "model_reasoning_effort=\"low\"", ...refs.flatMap((r) => ["-i", r]), "-"];
   return new Promise((ok, erro) => {
-    const c = spawn(codexExe(), args, { cwd: dir, windowsHide: true, env: { ...process.env, NO_COLOR: "1" } });
+    const [prog, antes] = codexExe(); const c = spawn(prog, [...antes, ...args], { cwd: dir, windowsHide: true, env: { ...process.env, NO_COLOR: "1" } });
     let conversa = "", resto = "", falha = "", cauda = "";
     c.stdout.setEncoding("utf8").on("data", (b) => {
       resto += b; const ls = resto.split("\n"); resto = ls.pop();

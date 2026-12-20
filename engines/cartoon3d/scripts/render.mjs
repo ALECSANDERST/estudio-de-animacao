@@ -1,5 +1,6 @@
 // Render generico do motor 3D (Remotion + three.js, GPU via ANGLE).
 // node scripts/render.mjs --entry <index.tsx> --out <arquivo.mp4 | prefixo> [--comp ID] [--frames 100,400 | --range 0-299] [--scale 0.5] [--audio mix.wav] [--public dir] [--alias nome=pasta]
+import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,7 +53,8 @@ try {
     const t0 = Date.now(), silent = audio ? out.replace(/\.mp4$/i, ".mudo.mp4") : out;
     let last = -1;
     await renderMedia({ composition, serveUrl, codec: "h264", crf: Number(opt("crf", "18")), outputLocation: silent, scale, onBrowserLog, muted: true,
-      concurrency: Number(opt("concurrency", "2")), ...(opt("range") ? { frameRange: opt("range").split("-").map(Number) } : {}), ...common,
+      // o Remotion recusa mais do que os núcleos do computador (o Mac do teste do GitHub tem 3)
+      concurrency: Math.max(1, Math.min(Number(opt("concurrency", "2")), os.cpus().length)), ...(opt("range") ? { frameRange: opt("range").split("-").map(Number) } : {}), ...common,
       onProgress: ({ progress }) => { const p = Math.floor(progress * 100); if (p !== last) { last = p; emit({ type: "progress", percent: p }); } } });
     if (audio) {
       const r = spawnSync(process.env.FFMPEG || "ffmpeg", ["-v", "error", "-y", "-i", silent, "-i", path.resolve(audio), "-map", "0:v:0", "-map", "1:a:0",

@@ -84,7 +84,7 @@ function Palco({ aberto, ocupado }: { aberto: Aberto; ocupado: boolean }) {
           <DropdownMenu.Item className={ITEM} onSelect={() => void tentar(() => api("POST", `/api/projetos/${p.id}/pasta`))}><FolderOpen size={18} aria-hidden />Abrir a pasta dos vídeos</DropdownMenu.Item>
         </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
       {(ocupado || !montada) && <p className="order-2 w-full text-xs text-giz">{ocupado ? "Os botões voltam quando o agente terminar." : estilo?.modo === "imagem" && !pedidosDesenho ? "Depois que o roteiro for aprovado, o agente escreve os desenhos e gera tudo sozinho." : "Os botões funcionam depois que a cena deste vídeo for montada."}</p>}
-      {estilo?.modo === "imagem" && !estado.codex && <p className="order-2 w-full text-xs text-[#ffcf8a]">Os desenhos são feitos pelo Codex. Conecte o Codex pela conversa (escolha Codex e clique em Conectar).</p>}
+      {estilo?.modo === "imagem" && !estado.codex && <p className="order-2 w-full text-xs text-[#ffcf8a]">Os desenhos são feitos pelo Codex. Conecte o Codex pela conversa (escolha Codex e clique em Entrar no Codex).</p>}
     </div>}</div>
     <Janela aberta={!!rel} fechar={() => setRel(undefined)} titulo="Conferência do vídeo">
       <ul className="grid gap-2.5">{rel && laudo(rel, p.estilo === "B9").map(([ok, t]) => <li key={t} className="flex gap-2.5">{ok ? <CircleCheck size={20} className="mt-0.5 shrink-0 text-verde" aria-label="Certo" /> : <TriangleAlert size={20} className="mt-0.5 shrink-0 text-ambar" aria-label="Atenção" />}{t}</li>)}</ul>

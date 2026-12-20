@@ -1,11 +1,9 @@
-# Instala o Estúdio num Mac de verdade (Apple Silicon) e faz vídeos de teste com os três motores.
-# Os vídeos ficam para baixar na página da execução (Actions > Teste no Mac > videos-mac).
+# Teste opcional: instala o Estúdio num Mac do GitHub (Apple Silicon) e faz vídeos com os três motores.
+# Só roda quando alguém pede: GitHub > Actions > "Teste no Mac" > "Run workflow".
+# Os vídeos ficam para baixar na página da execução (videos-mac). Detalhes: docs/03 Por dentro/Teste automático no Mac.md
 name: Teste no Mac
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths-ignore: ["**.md", "LICENSE"]
 jobs:
   mac:
     runs-on: macos-latest
